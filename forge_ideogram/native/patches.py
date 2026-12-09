@@ -1,0 +1,146 @@
+# Ideogram for Forge Neo
+# Runtime hooks into Forge Neo's loader and sampler. Every hook hands anything that is not Ideogram to the original
+# function untouched; no Forge Neo file is changed.
+
+import functools
+import logging
+
+import torch
+from backend import loader
+from backend.nn import krea
+from huggingface_guess import detection, model_list
+
+from .. import __version__
+from . import detect, model
+from .checkpoints import check_text_encoder, check_vae, to_native_layout
+from .engine import IdeogramEngine
+from .text_engine import TEXT_DIM
+from .transformer import IdeogramDiT
+
+logger = logging.getLogger("forge_ideogram")
+_applied = [False]
+
+
+def _hook_detection() -> None:
+    original = detection.detect_unet_config
+
+    def detect_unet_config(state_dict, key_prefix, *args, **kwargs):
+        config = detect.detect(state_dict, key_prefix)
+        if config is not None:
+            return config
+        return original(state_dict, key_prefix, *args, **kwargs)
+
+    detection.detect_unet_config = detect_unet_config
+
+
+def _hook_components() -> None:
+    original = loader.load_huggingface_component
+
+    # functools.wraps keeps __wrapped__, which inspect.getsource follows: other extensions' compat checks that read the
+    # loader's source still find Forge's branches through this hook
+    @functools.wraps(original)
+    def load_huggingface_component(guess, component_name, lib_name, cls_name, repo_path, state_dict):
+        if not isinstance(guess, model.Ideogram):
+            return original(guess, component_name, lib_name, cls_name, repo_path, state_dict)
+        if cls_name == model.TRANSFORMER_CLASS:
+            if isinstance(state_dict, dict):
+                guess.unet_config.update(to_native_layout(state_dict))
+            # the Krea 2 branch is Forge's generic DiT build (dtype, INT8 ConvRot, fp8, GGUF, device); it imports
+            # backend.nn.krea.SingleStreamDiT inside the function, so the swap routes the build here
+            original_dit = krea.SingleStreamDiT
+            krea.SingleStreamDiT = IdeogramDiT
+            try:
+                return original(guess, component_name, lib_name, "Krea2Transformer2DModel", repo_path, state_dict)
+            finally:
+                krea.SingleStreamDiT = original_dit
+        if cls_name == "Qwen3VLForConditionalGeneration":
+            check_text_encoder(state_dict)
+        elif cls_name == "AutoencoderKLFlux2":
+            check_vae(state_dict)
+        return original(guess, component_name, lib_name, cls_name, repo_path, state_dict)
+
+    loader.load_huggingface_component = load_huggingface_component
+
+
+def _hook_cond_concat() -> None:
+    # Forge batches prompts of different lengths by repeating the shorter one; the DiT reads every text token at its own
+    # position, so a repeated prompt is another prompt. Conditionings of different lengths run apart instead (ComfyUI
+    # does the same). Only Ideogram's conditionings are 53248 wide.
+    from backend.sampling.condition import ConditionCrossAttn
+
+    original = ConditionCrossAttn.can_concat
+
+    def can_concat(self, other):
+        a, b = self.cond.shape, other.cond.shape
+        if a[-1] == TEXT_DIM and a != b:
+            return False
+        return original(self, other)
+
+    ConditionCrossAttn.can_concat = can_concat
+
+
+def _hook_references() -> None:
+    # ImageStitch runs only for the models dynamic_args.can_reference names, by loader flags; Ideogram has none
+    from backend.args import dynamic_args
+
+    original = dynamic_args.can_reference
+
+    def can_reference(cls) -> bool:
+        if original():
+            return True
+        from modules import shared
+
+        return bool(getattr(shared.sd_model, "ideogram_references", False))
+
+    dynamic_args.can_reference = classmethod(can_reference)
+
+
+def _hook_sigmas() -> None:
+    # Ideogram 4's polish steps need the schedule being sampled (guidance.py)
+    from modules import sd_samplers_kdiffusion
+
+    from . import guidance
+
+    sampler = sd_samplers_kdiffusion.KDiffusionSampler
+    original = sampler.get_sigmas
+    if getattr(original, "_ideogram", False):
+        return
+
+    def get_sigmas(self, p, steps):
+        sigmas = original(self, p, steps)
+        if getattr(getattr(p, "sd_model", None), "is_ideogram", False):
+            guidance.record_sigmas(sigmas)
+        return sigmas
+
+    get_sigmas._ideogram = True
+    sampler.get_sigmas = get_sigmas
+
+
+def _optional(what: str, register) -> None:
+    try:
+        register()
+    except Exception as e:  # noqa: BLE001 - the model still works without it
+        logger.warning(f"[Ideogram] could not add {what}: {e}")
+
+
+def apply() -> None:
+    if _applied[0]:
+        return
+    _hook_detection()
+    if model.Ideogram not in model_list.models:
+        model_list.models.append(model.Ideogram)
+    if IdeogramEngine not in loader.possible_models:
+        loader.possible_models = (*loader.possible_models, IdeogramEngine)
+    _hook_components()
+    _hook_cond_concat()
+
+    from . import lora, presets, schedule, settings
+
+    _optional("ImageStitch's reference pictures", _hook_references)
+    _optional("the polish steps", _hook_sigmas)
+    _optional("its settings", settings.register)
+    _optional("the Ideogram schedule types", schedule.register)
+    _optional("the ideogram UI preset", presets.register)
+    lora.install()
+    _applied[0] = True
+    print(f"[Ideogram] native backend {__version__} enabled (Ideogram 4 and 4.6; torch {torch.__version__})")

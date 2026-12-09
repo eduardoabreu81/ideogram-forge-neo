@@ -1,0 +1,227 @@
+# 🅸 Ideogram for Forge Neo
+
+<div align="center">
+
+[![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
+[![Gradio](https://img.shields.io/badge/Gradio-4.40.0-orange)](https://gradio.app/)
+[![Version](https://img.shields.io/badge/Version-0.1.0-brightgreen)](https://github.com/eduardoabreu81/ideogram-forge-neo)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-green.svg)](LICENSE)
+
+> **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)**
+
+</div>
+
+Generate with **[Ideogram 4](https://github.com/ideogram-oss/ideogram4)** and edit with **[Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)** inside Forge Neo, with the checkpoint list, the preset and the Generate button you already know: text-to-image with Ideogram's typography, JSON captions with boxes and palettes, instruction edits of one picture or several, and Ideogram's own guidance, schedules and Magic Prompt - running natively on Forge's memory management, samplers, Hires. fix and LoRA path.
+
+This is an unofficial community project, not affiliated with, sponsored by or endorsed by Ideogram.
+
+> [!Important]
+> This extension requires an up-to-date **Forge Neo** (the `neo` branch). On another version it stays disabled and tells you so in the console - Forge Neo itself keeps working as usual. With another Ideogram extension installed it also steps aside: install one or the other.
+
+---
+
+## 📋 Table of Contents
+
+- [What's New](#-whats-new)
+- [Features](#-features)
+- [Installation](#-installation)
+- [Recommended Settings](#%EF%B8%8F-recommended-settings)
+- [Ideogram 4's Guidance](#-ideogram-4s-guidance)
+- [Editing with Ideogram 4.6](#%EF%B8%8F-editing-with-ideogram-46)
+- [Magic Prompt](#-magic-prompt)
+- [JSON Captions](#-json-captions)
+- [Settings](#-settings)
+- [Credits](#-credits)
+
+---
+
+## 🆕 What's New
+
+### v0.1.0 - First Release
+
+- **Ideogram 4 and Ideogram 4.6 dev** natively, one DiT for both, checked against Ideogram's own code
+- **Ideogram 4's guidance as Ideogram runs it** - the negative pass on the picture alone with the unconditional model (or ostris' unconditional LoRA), and the last steps at guidance 3
+- **Edits with Ideogram 4.6** - the img2img picture and ImageStitch's, at their own sizes on the model's grid, edits at the picture's size, and Snapback
+- **Magic Prompt on your own GPU** - Ideogram 4.6's Magic Prompt LoRA on the text encoder that is already loaded: JSON captions for text-to-image and instruction captions for edits, with the pictures
+- **RTX 20 and older** - an exact float16 path for cards without bf16
+- **JSON captions checked and put in the trained order**, with Ideogram's own verifier, and drawn with the mouse in [Regional Boxes](https://github.com/eduardoabreu81/sd-regional-boxes-neo) 0.7.0
+- **A LoRA in a box acts only inside it** - a `<lora:...>` tag in one element of the caption keeps that LoRA to the element's box and words
+- Ideogram's schedules, the **ideogram** UI preset and Ideogram 4.6's own settings switched to by themselves
+
+---
+
+## 🎯 Features
+
+### 🧠 One Native Model, Two Versions
+
+- The Ideogram DiT - 34 single-stream blocks, 9.3B parameters, the Qwen3-VL 8B text encoder and the FLUX.2 autoencoder Forge Neo already has - ported from Ideogram's inference code and tested against it, number for number, on CPU
+- **Ideogram 4** (text-to-image) and **Ideogram 4.6 dev** (text-to-image and editing) are recognized from the file itself
+- bf16, fp8 scaled, **INT8 ConvRot** and **NVFP4** files in ComfyUI's key layout, and the diffusers layout (separate `to_q`, `to_k`, `to_v`)
+- **float16 for RTX 20 and older**: the residual stream stays in float32 and every branch runs scaled where its output norm undoes the scale, so the result is the bf16 one up to rounding and nothing overflows float16
+- The text encoder reads the 13 hidden layers Ideogram reads, **without** the final norm Forge's Qwen3-VL applies to its last layer (ComfyUI builds it the same way)
+- Ideogram's own latent statistics over the stock `flux2-vae.safetensors`: without them pictures come out grainy
+
+### 🎚️ Ideogram's Schedules and Presets
+
+- Schedule types **Ideogram 4 Default**, **Ideogram 4 Turbo**, **Ideogram 4 Quality** and **Ideogram 4.6**: Ideogram's logit-normal schedules, which follow the picture's size, Hires. fix pass included
+- Every other Schedule type runs on Forge's flow schedule with a shift that follows the same size rule
+- An **ideogram** UI preset with Ideogram 4's defaults; selecting an Ideogram 4.6 checkpoint switches Steps, CFG and Schedule type to its own (and back)
+
+---
+
+## 📦 Installation
+
+1. Open Forge Neo WebUI
+2. Go to **Extensions** → **Install from URL**
+3. Paste: `https://github.com/eduardoabreu81/ideogram-forge-neo`
+4. Click **Install** and restart the WebUI; the console says `[Ideogram] native backend 0.1.0 enabled`
+5. Download the models (Ideogram's repositories are gated: accept the license on the model page first)
+
+| What | File | Folder |
+| :--- | :--- | :--- |
+| Ideogram 4 | `ideogram4_int8_convrot.safetensors` (or `_fp8_scaled`, `_nvfp4_mixed`) from [Comfy-Org/Ideogram-4](https://huggingface.co/Comfy-Org/Ideogram-4) | `models/Stable-diffusion` |
+| Ideogram 4.6 dev | `ideogram_4.6_int8_convrot.safetensors` or `ideogram_4.6_bf16.safetensors` from [ideogram-ai/Ideogram-4.6-dev-Comfy](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy) | `models/Stable-diffusion` |
+| Text encoder, both | `qwen3vl_8b_fp8_scaled.safetensors` (Comfy-Org/Ideogram-4) or `qwen3vl_8b_int8_convrot` / `qwen3vl_8b_bf16` (Ideogram-4.6-dev-Comfy) | `models/text_encoder` |
+| Autoencoder, both | `flux2-vae.safetensors` from either repository | `models/VAE` |
+| Ideogram 4's unconditional model (optional) | `ideogram4_unconditional_int8_convrot.safetensors` (or `_fp8_scaled`, `_nvfp4_mixed`) from Comfy-Org/Ideogram-4 | `models/Stable-diffusion` |
+| ...or its light stand-in (optional) | `ideogram_4_unconditional_lora_r16.safetensors` from [ostris/ideogram_4_unconditional_lora](https://huggingface.co/ostris/ideogram_4_unconditional_lora) | `models/Lora` |
+| Magic Prompt (optional) | `qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors` from Ideogram-4.6-dev-Comfy (`loras`) | `models/Lora` |
+
+6. Select the diffusion model as the **Checkpoint**, and the text encoder and the autoencoder under **VAE / Text Encoder**, then the **ideogram** UI preset
+
+> [!Note]
+> Not tested on a GPU yet in this release: everything above is covered by CPU tests against Ideogram's code, and the first GPU runs are under way.
+
+---
+
+## ⚙️ Recommended Settings
+
+| Model | Steps | CFG | Sampler | Schedule type |
+| :--- | :--- | :--- | :--- | :--- |
+| Ideogram 4, default | 20 | 7 | Euler | Ideogram 4 Default |
+| Ideogram 4, fast | 12 | 7 | Euler | Ideogram 4 Turbo |
+| Ideogram 4, best | 48 | 7 | Euler | Ideogram 4 Quality |
+| Ideogram 4.6 dev (generation and edits) | 12 | 1 | Euler | Ideogram 4.6 |
+
+- Sizes from 256 to 2048 per side for Ideogram 4 and up to 4096 x 4096 pixels for Ideogram 4.6, multiples of 16, aspect ratios up to 6:1
+- Ideogram 4.6 runs without guidance and needs no negative prompt
+- Prompt emphasis such as `(word:1.2)` is not applied
+
+---
+
+## 🧭 Ideogram 4's Guidance
+
+Ideogram 4's pipeline does not run the negative prompt. Its guidance is `7 × prompt + (1 − 7) × unconditional`, where the unconditional prediction comes from a **second model that sees the picture alone** - no text at all - and the last steps run at **guidance 3** ("polish" steps: 1 of 12, 2 of 20, 3 of 48).
+
+With **[Ideogram 4] Ideogram's guidance** on (the default), the extension does the same:
+
+- with **the unconditional model** in a checkpoint folder, it is loaded next to the main one and Forge's memory management keeps both for the sampling - the reference, and about 9.5 GB more in INT8
+- with **ostris' unconditional LoRA** instead (109 MB), the conditional model takes it for the unconditional pass only: light, close to the full model
+- with neither, the negative prompt runs as usual
+
+The polish steps apply whenever CFG is above 3. **Settings → Extensions → Ideogram** picks the file (Automatic takes the full model when there is one), the LoRA's strength, the polish guidance and the number of polish steps.
+
+---
+
+## ✏️ Editing with Ideogram 4.6
+
+Ideogram 4.6 dev edits a picture, or combines several, as the prompt says.
+
+- **Edit one picture**: put it in **img2img**, set **Denoising strength** to 1 and describe the change (and what to keep). The edit is made at the picture's own size on the model's 32-pixel grid, as Ideogram's pipeline makes it, and brought back to the picture's size
+- **Go on editing**: send the result back to img2img and describe the next change; Snapback keeps the untouched pixels from drifting
+- **Combine pictures**: enable **ImageStitch** and add them; the prompt calls them "image 1", "image 2", in order (the img2img picture first). Each keeps its own size on the grid, up to 4096 x 4096 pixels, and all together take at most 20480 tokens (one per 32 x 32 pixels)
+- **Snapback**, which Ideogram's pipeline runs after every edit: what the edit changed is blended in over a feathered edge, matched in shade, and every other pixel comes back from the original. Turn it off for an edit that restyles the whole picture. With the stand-alone [Snapback](https://github.com/aoleg/sd-forge-neo-Snapback) extension installed, it does the work and this extension answers its questions
+- **[Ideogram 4.6] Enable Reference** off makes img2img plain image-to-image
+
+---
+
+## ✨ Magic Prompt
+
+Ideogram's models were trained on JSON captions. **✨ Magic Prompt**, in the **Ideogram** accordion of txt2img and img2img, turns your prompt into one, with Ideogram 4.6's Magic Prompt LoRA on the Qwen3-VL text encoder that is already loaded - no API key, no second model, nothing sent anywhere.
+
+- **txt2img**: your prompt and the picture's aspect ratio become a structured brief, then the caption, the two steps the LoRA was trained on
+- **img2img with Ideogram 4.6**: the LoRA looks at the picture (and ImageStitch's) and writes the edit's instruction caption
+- The seed box drives it: the same seed gives the same caption; -1 picks a new one
+- The caption replaces the prompt, so you can read it and change it before you generate
+- Works for Ideogram 4 too: its captions are the same format
+
+---
+
+## 🧾 JSON Captions
+
+A prompt that is a JSON caption is put in the form the model was trained on before it is encoded: keys in Ideogram's order, colours as upper-case `#RRGGBB`, boxes as whole numbers on the 0 to 1000 grid, minified. What Ideogram's own caption verifier still finds wrong is listed in the console. Text after the JSON (a LoRA's trigger words) is kept after it.
+
+```json
+{"high_level_description":"A poster with a red title","style_description":{"aesthetics":"clean","lighting":"even studio light","medium":"graphic design","art_style":"flat vector","color_palette":["#FFFFFF","#D23A2F"]},"compositional_deconstruction":{"background":"a white paper background","elements":[{"type":"text","bbox":[200,150,400,850],"text":"HELLO","desc":"bold red sans-serif title"}]}}
+```
+
+Edits with Ideogram 4.6 also read an `instruction_caption` (the format Magic Prompt writes for edits).
+
+### 🎯 LoRAs per Box
+
+A `<lora:...>` tag written inside one element of a JSON caption - in its `desc` - acts only inside that element's `bbox`, and on that element's own words; a tag anywhere else (the description, the background, after the caption) acts on the whole picture as usual.
+
+```json
+{"high_level_description":"Two women on a sofa","compositional_deconstruction":{"background":"a living room","elements":[{"type":"obj","bbox":[100,0,1000,500],"desc":"a woman in anime style <lora:anime_style:0.9>"},{"type":"obj","bbox":[100,500,1000,1000],"desc":"a photographed woman"}]}}
+```
+
+- Plain LoRAs (`lora_A` / `lora_B` or `lora_down` / `lora_up`) of the DiT's layers; other kinds (LoCon, DoRA) and the layers with no picture tokens (the time modulation) stay global, and the console says so
+- An element with a LoRA and no `bbox` keeps the LoRA global
+- Works in Ideogram 4's unconditional pass and with Ideogram 4.6's reference pictures (which never take a regional LoRA)
+- Regional Boxes' **+ LoRA** button next to a box puts the tag in the right place
+- **[Ideogram] Regional LoRA** under Settings turns it off; the infotext records which LoRA was kept in which box
+
+### 🔲 Boxes Drawn with the Mouse
+
+[Regional Boxes](https://github.com/eduardoabreu81/sd-regional-boxes-neo) 0.7.0 or newer writes this caption for you: draw a box for each thing or text, describe it, and **Write to prompt** turns the boxes into the caption's elements with their `bbox`. **Read from prompt** loads a caption back - also one Magic Prompt wrote, whose elements come without boxes for you to place.
+
+---
+
+## 🔧 Settings
+
+Under **Settings → Extensions → Ideogram**:
+
+| Setting | Default | What it does |
+| :--- | :--- | :--- |
+| [Ideogram 4.6] Enable Reference | on | the img2img picture and ImageStitch's are pictures to edit; off: plain img2img |
+| [Ideogram 4.6] Edit at the picture's own size | on | edits at the edited picture's size on the 32-pixel grid |
+| [Ideogram 4.6] ImageStitch pictures at their own size | on | off: Forge's Maximum Side Length for Reference Images |
+| [Ideogram 4] Ideogram's guidance | on | the unconditional pass on the picture alone, with the unconditional weights |
+| [Ideogram 4] Unconditional weights | Automatic | the unconditional model or LoRA to use |
+| [Ideogram 4] Polish steps / guidance / count | on, 3, auto | the last steps at a lower guidance |
+| [Ideogram 4.6] Its own sampling settings | on | 12 steps, CFG 1, Ideogram 4.6 when a 4.6 checkpoint is selected |
+| [Ideogram 4.6] Snapback, threshold, blur, feather, shade match | on, 15, 8, 60, on | Ideogram's snapback after an edit |
+| [Ideogram] Regional LoRA | on | a LoRA tagged in an element acts only in its box |
+| [Ideogram] Check JSON captions | on | key order and Ideogram's verifier |
+| [Ideogram] Magic Prompt temperature / maximum length | 0.7, 2048 | the LoRA's sampling |
+
+---
+
+## 📄 Credits
+
+- **[Ideogram](https://github.com/ideogram-oss)** - the weights of [Ideogram 4](https://github.com/ideogram-oss/ideogram4) and [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev), each under its own license, and the inference code (Apache-2.0) the DiT, schedules, guidance, references, snapback, caption verifier and Magic Prompt prompting are ported from
+- **[ComfyUI](https://github.com/comfyanonymous/ComfyUI)** by Comfy-Org - the key layout of the Comfy files and the Magic Prompt node's prompting (GPL-3.0)
+- **[ostris](https://huggingface.co/ostris/ideogram_4_unconditional_lora)** - the unconditional LoRA
+- **[SillySilk](https://github.com/SillySilk/Forge-Neo-Silk-Custom)** - MOSS Regional LoRA, the approach the LoRAs per box follow
+- **[aoleg](https://github.com/aoleg/forge-neo-ideogram)** - the first native Ideogram extension for Forge Neo, and Snapback's interface this one answers
+- **[Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)** by Haoming02
+
+The model weights are not part of this extension. **Ideogram 4** is under the Ideogram Non-Commercial Model Agreement; **Ideogram 4.6 dev** under the Ideogram 4.6 Non-Commercial agreement, which allows non-commercial use and commercial use under US$1M of yearly revenue (including affiliates), but not offering the model as a service. Read each license before you use the models or what they make.
+
+---
+
+## 📜 License
+
+AGPL-3.0 - see [LICENSE](LICENSE). The code ported from Ideogram's inference code is under the Apache License 2.0 ([LICENSE-APACHE](LICENSE-APACHE)); see [NOTICE](NOTICE).
+
+---
+
+<div align="center">
+
+Made with ❤️ for the Stable Diffusion community
+
+**[Report Bug](https://github.com/eduardoabreu81/ideogram-forge-neo/issues)** • **[Request Feature](https://github.com/eduardoabreu81/ideogram-forge-neo/issues)** • **[☕ Ko-fi](https://ko-fi.com/eduardoabreu81)**
+
+<sub>More Forge Neo extensions at <a href="https://eduardoabreu81.github.io/">eduardoabreu81.github.io</a></sub>
+
+</div>

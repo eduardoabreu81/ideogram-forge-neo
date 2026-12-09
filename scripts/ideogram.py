@@ -1,0 +1,107 @@
+# Ideogram for Forge Neo
+# Entry point: Forge Neo imports every scripts/*.py at startup, before the UI and before any model loads, which is when
+# the model gets registered in the checkpoint list. Any failure leaves Forge Neo unchanged and says so in the console.
+
+import sys
+import traceback
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+ENABLED = False
+
+try:
+    from forge_ideogram.native import compat
+
+    _problems = compat.check()
+    if _problems:
+        compat.report(_problems)
+    elif (_other := compat.other_backend()) is not None:
+        compat.report_other(_other)
+    else:
+        from forge_ideogram.native import patches
+
+        patches.apply()
+        ENABLED = True
+except Exception:
+    print("[Ideogram] failed to enable, Forge Neo is unchanged:")
+    traceback.print_exc()
+
+if ENABLED:
+    from modules import script_callbacks, scripts
+
+    from forge_ideogram.native import sampling as _sampling
+
+    script_callbacks.on_before_ui(_sampling.reset)
+    script_callbacks.on_after_component(_sampling.capture)
+    script_callbacks.on_script_unloaded(_sampling.reset)
+
+    class IdeogramScript(scripts.Script):
+        """Ideogram 4.6's own sampling settings and edit size (sampling.py), and snapback after an edit."""
+
+        sorting_priority = 1
+
+        def title(self):
+            return "Ideogram"
+
+        def show(self, is_img2img):
+            return scripts.AlwaysVisible
+
+        def ui(self, is_img2img):
+            try:
+                from forge_ideogram.native import ui
+
+                return ui.build(is_img2img)
+            except Exception:  # noqa: BLE001 - the rest of the page still builds
+                print("[Ideogram] the Ideogram accordion could not be built:")
+                traceback.print_exc()
+                return []
+
+        def process(self, p, *args):
+            if not getattr(getattr(p, "sd_model", None), "is_ideogram", False):
+                return
+            try:
+                from forge_ideogram.native import sampling
+
+                sampling.apply_own_settings(p)
+                sampling.apply_edit_size(p)
+            except Exception:  # noqa: BLE001 - the job runs with the settings it was given
+                print("[Ideogram] the model's own settings were not applied:")
+                traceback.print_exc()
+
+        def process_before_every_sampling(self, p, *args, **kwargs):
+            if not getattr(getattr(p, "sd_model", None), "is_ideogram", False):
+                return
+            try:
+                from forge_ideogram.native import regional_lora
+
+                regional_lora.prepare(p)
+            except Exception:  # noqa: BLE001 - the LoRAs stay global
+                print("[Ideogram] regional LoRA failed; the LoRAs stay global:")
+                traceback.print_exc()
+
+        def postprocess_batch(self, p, *args, **kwargs):
+            self._release()
+
+        def postprocess(self, p, processed, *args):
+            self._release()
+
+        @staticmethod
+        def _release():
+            try:
+                from forge_ideogram.native import regional_lora
+
+                regional_lora.release()
+            except Exception:  # noqa: BLE001
+                traceback.print_exc()
+
+        def postprocess_image(self, p, pp, *args):
+            if not getattr(getattr(p, "sd_model", None), "is_ideogram", False):
+                return
+            try:
+                from forge_ideogram.native import snapback
+
+                snapback.postprocess_image(p, pp)
+            except Exception:  # noqa: BLE001 - the picture as generated is still a result
+                print("[Ideogram] snapback failed, the picture is left as generated:")
+                traceback.print_exc()

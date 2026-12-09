@@ -1,0 +1,9 @@
+{
+  "_class_name": "IdeogramPipeline",
+  "_diffusers_version": "0.38.0",
+  "scheduler": ["diffusers", "FlowMatchEulerDiscreteScheduler"],
+  "text_encoder": ["transformers", "Qwen3VLForConditionalGeneration"],
+  "tokenizer": ["transformers", "Qwen2Tokenizer"],
+  "transformer": ["diffusers", "IdeogramTransformer2DModel"],
+  "vae": ["diffusers", "AutoencoderKLFlux2"]
+}

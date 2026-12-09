@@ -1,0 +1,30 @@
+Ideogram for Forge Neo
+Copyright 2026 eduardoabreu81
+
+This extension is licensed under the GNU Affero General Public License v3.0 (see LICENSE).
+
+It contains code ported from projects licensed under the Apache License, Version 2.0 (see LICENSE-APACHE) and the
+GNU General Public License v3.0; their notices follow.
+
+forge_ideogram/native/transformer.py, schedule.py, guidance.py, references.py, snapback.py, latent_norm.py,
+text_engine.py and caption.py follow Ideogram's inference code (https://github.com/ideogram-oss/ideogram4 and
+https://github.com/ideogram-oss/ideogram4.6: modeling_ideogram4.py, modeling_ideogram4_6.py, scheduler.py,
+sampler_configs.py, pipeline_ideogram4.py, pipeline_ideogram4_6.py, snapback.py, latent_norm.py, docs/prompting.md),
+Copyright Ideogram, Apache License 2.0. forge_ideogram/native/vendor/caption_verifier.py is Ideogram 4.6's
+caption_verifier.py, unmodified. tests/reference/ideogram4_official.py and ideogram46_official.py are Ideogram's
+modeling files with their constants inlined, used only by the tests.
+
+forge_ideogram/native/magic_prompt.py prompts Ideogram 4.6's Magic Prompt LoRA with the system prompts and steps of
+Ideogram's lora_magic_prompt.py (Apache-2.0) as ComfyUI's Ideogram46MagicPrompt node writes them
+(https://github.com/comfyanonymous/ComfyUI, comfy_extras/nodes_ideogram4.py, GNU General Public License v3.0).
+
+forge_ideogram/native/regional.py takes its JSON scanner, extra-network mentions, token spans, box mask and low-rank
+arithmetic from the MOSS-Image extension's regional.py (same author, AGPL-3.0), whose approach is SillySilk's MOSS
+Regional LoRA (https://github.com/SillySilk/Forge-Neo-Silk-Custom, AGPL-3.0).
+
+forge_ideogram/native/huggingface/ideogram4/tokenizer and text_encoder/config.json are Qwen3-VL's tokenizer and
+configuration (https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct), Qwen Team, Apache License 2.0; vae/config.json is the
+FLUX.2 autoencoder configuration as Forge Neo ships it.
+
+The Ideogram weights are not part of this extension. Ideogram 4 is released under the Ideogram Non-Commercial Model
+Agreement and Ideogram 4.6 dev under the Ideogram 4.6 Non-Commercial agreement.
