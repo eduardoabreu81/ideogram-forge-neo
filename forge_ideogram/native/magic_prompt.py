@@ -16,6 +16,7 @@ import io
 import json
 import math
 import os
+import time
 
 import torch
 
@@ -131,9 +132,12 @@ _lora = {"path": None, "delta": None}
 def lora(path: str | None = None) -> "lora_delta.LoraDelta":
     path = path or next(iter(lora_files()), None)
     if path is None:
-        raise FileNotFoundError("Magic Prompt needs Ideogram 4.6's Magic Prompt LoRA "
-                                "(qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors from "
-                                "ideogram-ai/Ideogram-4.6-dev-Comfy, loras) in models/Lora")
+        raise FileNotFoundError("Magic Prompt needs Ideogram 4.6's Magic Prompt LoRA (0.84 GB) in models/Lora: "
+                                "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors from "
+                                "huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy (loras folder; accept the license "
+                                "there first), or ideogram46_magic_prompt_bf16.safetensors from the public copy "
+                                "huggingface.co/AI-Joe-git/Ideogram-4.6-dev-ComfyUI-INT8. Any .safetensors with "
+                                "'magic' and 'prompt' in its name is found; it works with Ideogram 4 too")
     if _lora["path"] != path:
         from safetensors.torch import load_file
 
@@ -180,6 +184,8 @@ def generate(clip_model, tokenizer, text: str, images=(), max_tokens: int = 2048
             flat[i] = {"type": "image", "data": images[count], "original_type": "image"}
             count += 1
     device = clip_model.transformer.get_input_embeddings().weight.device
+    dtype = generation_dtype(device)
+    started = time.perf_counter()
     embeds, _, _, embeds_info = clip_model.process_tokens([flat], device)
     position_ids, visual_masks, deepstack = qwen.build_image_inputs(embeds, embeds_info)
     length = embeds.shape[1]
@@ -205,7 +211,7 @@ def generate(clip_model, tokenizer, text: str, images=(), max_tokens: int = 2048
         x = llama.norm(x[:, -1:]) if llama.norm is not None else x[:, -1:]
         return llama.lm_head(x)[0, -1], out
 
-    x = embeds.to(torch.float32)
+    x = embeds.to(dtype)
     mask = torch.empty(length, length, dtype=x.dtype, device=device).fill_(torch.finfo(x.dtype).min / 4).triu_(1)
     logits, caches = run(x, position_ids, [()] * len(llama.layers), mask)
     # grow the caches in place from here on (Attention writes into a preallocated cache when it has room)
@@ -219,11 +225,22 @@ def generate(clip_model, tokenizer, text: str, images=(), max_tokens: int = 2048
         if token in (IM_END, END_OF_TEXT):
             break
         out_tokens.append(token)
-        x = llama.embed_tokens(torch.tensor([[token]], device=device)).to(torch.float32)
+        x = llama.embed_tokens(torch.tensor([[token]], device=device)).to(dtype)
         ids = torch.full((3 if position_ids.shape[0] == 3 else 1, 1), next_position, device=device)
         next_position += 1
         logits, caches = run(x, ids, caches)
+    elapsed = time.perf_counter() - started
+    print(f"[Ideogram] Magic Prompt: {len(out_tokens)} tokens in {elapsed:.1f}s ({str(dtype).split('.')[-1]})")
     return tokenizer.tokenizer.decode(out_tokens, skip_special_tokens=True)
+
+
+def generation_dtype(device) -> torch.dtype:
+    """bf16 where the GPU has it: Forge runs the text encoder in float32, which is right for its one pass but casts
+    every weight to float32 again for each generated token. Qwen3-VL is a bf16 model; float32 elsewhere (RTX 20)."""
+    device = torch.device(device)
+    if device.type == "cuda" and torch.cuda.is_bf16_supported(including_emulation=False):
+        return torch.bfloat16
+    return torch.float32
 
 
 def _preallocate(cache, room: int):
@@ -237,6 +254,22 @@ def _preallocate(cache, room: int):
 
 
 # --- the two tasks
+
+
+def loaded_engine():
+    """The Ideogram engine Magic Prompt runs on, or None. Forge loads the selected checkpoint at the first generation;
+    when that checkpoint is Ideogram's and not loaded yet (just after a start or a switch), load it here. Call under
+    Forge's queue_lock."""
+    from modules import sd_models, shared
+
+    from . import detect
+
+    info = sd_models.model_data.forge_loading_parameters.get("checkpoint_info")
+    if info is not None and detect.kind_of_file(info.filename) is not None:
+        sd_models.forge_model_reload()
+    engine = getattr(shared, "sd_model", None)
+    return engine if getattr(engine, "is_ideogram", False) else None
+
 
 
 def _ask(engine, system, user, images=(), seed=0):

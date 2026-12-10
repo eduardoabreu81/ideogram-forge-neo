@@ -109,11 +109,32 @@ class Unconditional:
         self.patcher = None  # Forge's ModelPatcher of the unconditional DiT
 
     def clear(self):
+        if self.patcher is not None:
+            release_from_forge(self.patcher)
         self.path, self.kind, self.lora, self.patcher = None, None, None, None
 
     @property
     def dit(self):
         return None if self.patcher is None else self.patcher.model
+
+
+def release_from_forge(patcher) -> None:
+    """Unload a ModelPatcher this module drops from Forge's loaded models first: Forge keeps only a weak reference to
+    it, and an entry whose model was collected breaks Forge's next unload (at the next checkpoint change)."""
+    try:
+        from backend import memory_management as mm
+    except Exception:  # noqa: BLE001 - CPU tests
+        return
+    for i in reversed(range(len(mm.current_loaded_models))):
+        loaded = mm.current_loaded_models[i]
+        if loaded.model is patcher:
+            try:
+                loaded.model_unload()
+            except Exception:  # noqa: BLE001 - it goes from the list either way
+                pass
+            mm.current_loaded_models.pop(i)
+    mm.cleanup_models()
+    mm.soft_empty_cache()
 
 
 _unconditional = Unconditional()

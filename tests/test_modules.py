@@ -341,3 +341,14 @@ def test_detects_ideogram46_comfy_files():
     state["layers.0.attention.qkv.weight"] = torch.empty(13824, 4608, device="meta")
     checkpoints.to_native_layout(state)
     assert not any("comfy_attention" in k for k in state)
+
+
+def test_caption_cut_by_prompt_comments_is_taken_as_written():
+    written = '{"style_description":{"color_palette":["#F2E3C6","#1F5F8B"]},"compositional_deconstruction":{"background":"sea","elements":[]}}'
+    cut = written[:written.index("#")].rstrip()  # Forge's comments: from "#" to the end of the (only) line
+    assert caption.recover_from_comments(written, cut) == written
+    stripped = cut.replace("{", "").replace("}", "")  # sd-dynamic-prompts takes the braces too
+    assert caption.recover_from_comments(written, stripped) == written
+    # anything else done to the prompt (a wildcard) is left as it came, and plain prompts are never touched
+    assert caption.recover_from_comments(written, cut + " extra") == cut + " extra"
+    assert caption.recover_from_comments("a cat # note", "a cat") == "a cat"

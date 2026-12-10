@@ -14,8 +14,8 @@ def load_dit_patcher(path: str, engine=None):
     from backend import loader, utils
     from backend.patcher.base import ModelPatcher
 
-    if not str(path).lower().endswith((".safetensors", ".sft")):
-        raise ValueError("the unconditional model must be a .safetensors file")
+    if not str(path).lower().endswith((".safetensors", ".sft", ".gguf")):
+        raise ValueError("the unconditional model must be a .safetensors or .gguf file")
     state_dict = utils.load_torch_file(path)
     prefix = detect.prefix_of(state_dict)
     if prefix is None:

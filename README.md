@@ -1,3 +1,5 @@
+<p align="center"><img src=".github/banner.jpg" alt="Ideogram for Forge Neo banner"/></p>
+
 # 🅸 Ideogram for Forge Neo
 
 <div align="center">
@@ -12,6 +14,9 @@
 </div>
 
 Generate with **[Ideogram 4](https://github.com/ideogram-oss/ideogram4)** and edit with **[Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)** inside Forge Neo, with the checkpoint list, the preset and the Generate button you already know: text-to-image with Ideogram's typography, JSON captions with boxes and palettes, instruction edits of one picture or several, and Ideogram's own guidance, schedules and Magic Prompt - running natively on Forge's memory management, samplers, Hires. fix and LoRA path.
+
+<p align="center"><img src=".github/images/text-to-image.jpg" alt="A street photo, a wristwatch, a chalkboard menu, a dune landscape and a four-panel comic made with Ideogram 4.6" width="900"></p>
+<p align="center"><sub>Ideogram 4.6 in Forge Neo, 12 steps, about 12 seconds each on an A40 - more in the <a href="https://github.com/eduardoabreu81/ideogram-forge-neo/wiki">Wiki</a></sub></p>
 
 This is an unofficial community project, not affiliated with, sponsored by or endorsed by Ideogram.
 
@@ -31,6 +36,7 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 - [Magic Prompt](#-magic-prompt)
 - [JSON Captions](#-json-captions)
 - [Settings](#-settings)
+- [Wiki](#-wiki)
 - [Credits](#-credits)
 
 ---
@@ -47,6 +53,9 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 - **JSON captions checked and put in the trained order**, with Ideogram's own verifier, and drawn with the mouse in [Regional Boxes](https://github.com/eduardoabreu81/sd-regional-boxes-neo) 0.7.0
 - **A LoRA in a box acts only inside it** - a `<lora:...>` tag in one element of the caption keeps that LoRA to the element's box and words
 - Ideogram's schedules, the **ideogram** UI preset and Ideogram 4.6's own settings switched to by themselves
+- **LoRAs that do not burn under Ideogram 4's guidance** - your LoRAs reach the unconditional model too
+- **Magic Prompt's 🎲 Another version and ↩ Restore original**, and a Magic Prompt route in Forge's API
+- **Smaller files**: GGUF for Ideogram 4 and its unconditional model, PotatoForge's W5A8 / W6A8 / W4A8 quants of Ideogram 4.6
 
 ---
 
@@ -56,10 +65,13 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 
 - The Ideogram DiT - 34 single-stream blocks, 9.3B parameters, the Qwen3-VL 8B text encoder and the FLUX.2 autoencoder Forge Neo already has - ported from Ideogram's inference code and tested against it, number for number, on CPU
 - **Ideogram 4** (text-to-image) and **Ideogram 4.6 dev** (text-to-image and editing) are recognized from the file itself
-- bf16, fp8 scaled, **INT8 ConvRot** and **NVFP4** files in ComfyUI's key layout, and the diffusers layout (separate `to_q`, `to_k`, `to_v`)
+- bf16, fp8 scaled, **INT8 ConvRot**, **NVFP4** and **GGUF** files in ComfyUI's key layout, and the diffusers layout (separate `to_q`, `to_k`, `to_v`)
 - **float16 for RTX 20 and older**: the residual stream stays in float32 and every branch runs scaled where its output norm undoes the scale, so the result is the bf16 one up to rounding and nothing overflows float16
 - The text encoder reads the 13 hidden layers Ideogram reads, **without** the final norm Forge's Qwen3-VL applies to its last layer (ComfyUI builds it the same way)
 - Ideogram's own latent statistics over the stock `flux2-vae.safetensors`: without them pictures come out grainy
+
+<p align="center"><img src=".github/images/portraits.jpg" alt="Six portraits made with Ideogram 4.6: a fashion editorial, a beauty close-up, a magazine cover, a cafe scene, an anime illustration and a woman on a pier" width="900"></p>
+<p align="center"><sub>Portraits with Ideogram 4.6 - prompts in <a href="https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Examples#portraits">Examples</a></sub></p>
 
 ### 🎚️ Ideogram's Schedules and Presets
 
@@ -79,18 +91,18 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 
 | What | File | Folder |
 | :--- | :--- | :--- |
-| Ideogram 4 | `ideogram4_int8_convrot.safetensors` (or `_fp8_scaled`, `_nvfp4_mixed`) from [Comfy-Org/Ideogram-4](https://huggingface.co/Comfy-Org/Ideogram-4) | `models/Stable-diffusion` |
+| Ideogram 4 | `ideogram4_int8_convrot.safetensors` (or `_fp8_scaled`, `_nvfp4_mixed`) from [Comfy-Org/Ideogram-4](https://huggingface.co/Comfy-Org/Ideogram-4), or `ideogram4-Q4_0.gguf` from leejet/ideogram-4-GGUF | `models/Stable-diffusion` |
 | Ideogram 4.6 dev | `ideogram_4.6_int8_convrot.safetensors` or `ideogram_4.6_bf16.safetensors` from [ideogram-ai/Ideogram-4.6-dev-Comfy](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy) | `models/Stable-diffusion` |
 | Text encoder, both | `qwen3vl_8b_fp8_scaled.safetensors` (Comfy-Org/Ideogram-4) or `qwen3vl_8b_int8_convrot` / `qwen3vl_8b_bf16` (Ideogram-4.6-dev-Comfy) | `models/text_encoder` |
 | Autoencoder, both | `flux2-vae.safetensors` from either repository | `models/VAE` |
-| Ideogram 4's unconditional model (optional) | `ideogram4_unconditional_int8_convrot.safetensors` (or `_fp8_scaled`, `_nvfp4_mixed`) from Comfy-Org/Ideogram-4 | `models/Stable-diffusion` |
+| Ideogram 4's unconditional model (optional) | `ideogram4_unconditional_int8_convrot.safetensors` (or `_fp8_scaled`, `_nvfp4_mixed`) from Comfy-Org/Ideogram-4, or `ideogram4_uncond-Q4_0.gguf` from [leejet/ideogram-4-GGUF](https://huggingface.co/leejet/ideogram-4-GGUF) | `models/Stable-diffusion` |
 | ...or its light stand-in (optional) | `ideogram_4_unconditional_lora_r16.safetensors` from [ostris/ideogram_4_unconditional_lora](https://huggingface.co/ostris/ideogram_4_unconditional_lora) | `models/Lora` |
-| Magic Prompt (optional) | `qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors` from Ideogram-4.6-dev-Comfy (`loras`) | `models/Lora` |
+| Magic Prompt (optional) | `qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors` from Ideogram-4.6-dev-Comfy (`loras`), or `ideogram46_magic_prompt_bf16.safetensors` from the public copy [AI-Joe-git/Ideogram-4.6-dev-ComfyUI-INT8](https://huggingface.co/AI-Joe-git/Ideogram-4.6-dev-ComfyUI-INT8) (no sign-in) | `models/Lora` |
 
 6. Select the diffusion model as the **Checkpoint**, and the text encoder and the autoencoder under **VAE / Text Encoder**, then the **ideogram** UI preset
 
 > [!Note]
-> Not tested on a GPU yet in this release: everything above is covered by CPU tests against Ideogram's code, and the first GPU runs are under way.
+> Tested on an NVIDIA A40 (48 GB) with Forge Neo 2.33.1 and the INT8 ConvRot files: Ideogram 4 and 4.6 text-to-image, edits, ImageStitch, Magic Prompt, LoRAs per box, and the float16 path for RTX 20 cards (simulated on the A40). Every feature, with pictures and times, is in the **[Wiki](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki)**.
 
 ---
 
@@ -113,11 +125,16 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 
 Ideogram 4's pipeline does not run the negative prompt. Its guidance is `7 × prompt + (1 − 7) × unconditional`, where the unconditional prediction comes from a **second model that sees the picture alone** - no text at all - and the last steps run at **guidance 3** ("polish" steps: 1 of 12, 2 of 20, 3 of 48).
 
+<p align="center"><img src=".github/images/guidance.jpg" alt="The BLUE HARBOR poster with Ideogram 4 at CFG 1, with the negative prompt pass, with the unconditional model and with ostris' unconditional LoRA" width="900"></p>
+<p align="center"><sub>Ideogram 4: without guidance the small text breaks; with the unconditional model or ostris' LoRA it is clean</sub></p>
+
 With **[Ideogram 4] Ideogram's guidance** on (the default), the extension does the same:
 
 - with **the unconditional model** in a checkpoint folder, it is loaded next to the main one and Forge's memory management keeps both for the sampling - the reference, and about 9.5 GB more in INT8
 - with **ostris' unconditional LoRA** instead (109 MB), the conditional model takes it for the unconditional pass only: light, close to the full model
 - with neither, the negative prompt runs as usual
+
+Your LoRAs reach the unconditional model too, so a style LoRA does not take over the whole scene or burn the colours - the guidance would otherwise multiply its effect about 7 times. A LoRA kept in a box stays in its box there as well.
 
 The polish steps apply whenever CFG is above 3. **Settings → Extensions → Ideogram** picks the file (Automatic takes the full model when there is one), the LoRA's strength, the polish guidance and the number of polish steps.
 
@@ -127,11 +144,17 @@ The polish steps apply whenever CFG is above 3. **Settings → Extensions → Id
 
 Ideogram 4.6 dev edits a picture, or combines several, as the prompt says.
 
+<p align="center"><img src=".github/images/portrait-edits.jpg" alt="A woman in a red dress edited to an emerald dress, platinum hair and a summer night, and a close-up portrait with glasses and earrings added" width="900"></p>
+<p align="center"><sub>One instruction per edit; everything the instruction does not name stays - <a href="https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Editing">Editing</a></sub></p>
+
 - **Edit one picture**: put it in **img2img**, set **Denoising strength** to 1 and describe the change (and what to keep). The edit is made at the picture's own size on the model's 32-pixel grid, as Ideogram's pipeline makes it, and brought back to the picture's size
 - **Go on editing**: send the result back to img2img and describe the next change; Snapback keeps the untouched pixels from drifting
 - **Combine pictures**: enable **ImageStitch** and add them; the prompt calls them "image 1", "image 2", in order (the img2img picture first). Each keeps its own size on the grid, up to 4096 x 4096 pixels, and all together take at most 20480 tokens (one per 32 x 32 pixels)
 - **Snapback**, which Ideogram's pipeline runs after every edit: what the edit changed is blended in over a feathered edge, matched in shade, and every other pixel comes back from the original. Turn it off for an edit that restyles the whole picture. With the stand-alone [Snapback](https://github.com/aoleg/sd-forge-neo-Snapback) extension installed, it does the work and this extension answers its questions
 - **[Ideogram 4.6] Enable Reference** off makes img2img plain image-to-image
+
+<p align="center"><img src=".github/images/references.jpg" alt="A wristwatch placed on dunes, a street photo turned into a comic panel, and a portrait placed on the dunes, each from two pictures" width="900"></p>
+<p align="center"><sub>Two pictures in, one out: "image 1" and "image 2" in the prompt - <a href="https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Reference-Pictures">Reference Pictures</a></sub></p>
 
 ---
 
@@ -139,15 +162,23 @@ Ideogram 4.6 dev edits a picture, or combines several, as the prompt says.
 
 Ideogram's models were trained on JSON captions. **✨ Magic Prompt**, in the **Ideogram** accordion of txt2img and img2img, turns your prompt into one, with Ideogram 4.6's Magic Prompt LoRA on the Qwen3-VL text encoder that is already loaded - no API key, no second model, nothing sent anywhere.
 
+<p align="center"><img src=".github/images/magic-prompt.jpg" alt="Short prompts generated as they are and after Magic Prompt: a cat astronaut under a GOOD MORNING, SPACE sign, a Grand Canyon poster and a bakery at night" width="900"></p>
+<p align="center"><sub>The short prompt as it is, then Magic Prompt's caption, and Another version - <a href="https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Magic-Prompt">Magic Prompt</a></sub></p>
+
 - **txt2img**: your prompt and the picture's aspect ratio become a structured brief, then the caption, the two steps the LoRA was trained on
 - **img2img with Ideogram 4.6**: the LoRA looks at the picture (and ImageStitch's) and writes the edit's instruction caption
 - The seed box drives it: the same seed gives the same caption; -1 picks a new one
 - The caption replaces the prompt, so you can read it and change it before you generate
+- **🎲 Another version** writes a new caption from your original prompt, with a new seed; **↩ Restore original** puts your prompt back as it was
+- With **Regional Boxes**, run Magic Prompt first and draw the boxes after: a new caption comes without boxes (Restore original brings back a prompt that had them)
 - Works for Ideogram 4 too: its captions are the same format
 
 ---
 
 ## 🧾 JSON Captions
+
+<p align="center"><img src=".github/images/json-caption.jpg" alt="A poster and a comic strip with the boxes of their JSON captions drawn over them" width="900"></p>
+<p align="center"><sub>Each title, object and speech bubble lands in its box</sub></p>
 
 A prompt that is a JSON caption is put in the form the model was trained on before it is encoded: keys in Ideogram's order, colours as upper-case `#RRGGBB`, boxes as whole numbers on the 0 to 1000 grid, minified. What Ideogram's own caption verifier still finds wrong is listed in the console. Text after the JSON (a LoRA's trigger words) is kept after it.
 
@@ -158,6 +189,9 @@ A prompt that is a JSON caption is put in the form the model was trained on befo
 Edits with Ideogram 4.6 also read an `instruction_caption` (the format Magic Prompt writes for edits).
 
 ### 🎯 LoRAs per Box
+
+<p align="center"><img src=".github/images/regional-lora.jpg" alt="A cat and a dog with no LoRA, a yarn-art LoRA in the cat's box, in the dog's box, and on the whole picture" width="900"></p>
+<p align="center"><sub>Ideogram 4 with a yarn-art LoRA: in one box, the other, or everywhere</sub></p>
 
 A `<lora:...>` tag written inside one element of a JSON caption - in its `desc` - acts only inside that element's `bbox`, and on that element's own words; a tag anywhere else (the description, the background, after the caption) acts on the whole picture as usual.
 
@@ -172,6 +206,8 @@ A `<lora:...>` tag written inside one element of a JSON caption - in its `desc` 
 - **[Ideogram] Regional LoRA** under Settings turns it off; the infotext records which LoRA was kept in which box
 
 ### 🔲 Boxes Drawn with the Mouse
+
+<p align="center"><img src=".github/images/ui-accordion-and-boxes.jpg" alt="The Ideogram accordion with Magic Prompt, Another version and Restore original, and the Regional Boxes panel in Ideogram format with three boxes" width="560"></p>
 
 [Regional Boxes](https://github.com/eduardoabreu81/sd-regional-boxes-neo) 0.7.0 or newer writes this caption for you: draw a box for each thing or text, describe it, and **Write to prompt** turns the boxes into the caption's elements with their `bbox`. **Read from prompt** loads a caption back - also one Magic Prompt wrote, whose elements come without boxes for you to place.
 
@@ -188,12 +224,27 @@ Under **Settings → Extensions → Ideogram**:
 | [Ideogram 4.6] ImageStitch pictures at their own size | on | off: Forge's Maximum Side Length for Reference Images |
 | [Ideogram 4] Ideogram's guidance | on | the unconditional pass on the picture alone, with the unconditional weights |
 | [Ideogram 4] Unconditional weights | Automatic | the unconditional model or LoRA to use |
+| [Ideogram 4] The prompt's LoRAs in the unconditional model too | on | off: as diffusers runs it, LoRAs act in the main pass only |
 | [Ideogram 4] Polish steps / guidance / count | on, 3, auto | the last steps at a lower guidance |
 | [Ideogram 4.6] Its own sampling settings | on | 12 steps, CFG 1, Ideogram 4.6 when a 4.6 checkpoint is selected |
 | [Ideogram 4.6] Snapback, threshold, blur, feather, shade match | on, 15, 8, 60, on | Ideogram's snapback after an edit |
 | [Ideogram] Regional LoRA | on | a LoRA tagged in an element acts only in its box |
 | [Ideogram] Check JSON captions | on | key order and Ideogram's verifier |
 | [Ideogram] Magic Prompt temperature / maximum length | 0.7, 2048 | the LoRA's sampling |
+
+---
+
+## 📚 Wiki
+
+The **[Wiki](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki)** shows every feature with pictures, prompts and times:
+
+| | |
+| :--- | :--- |
+| Start | [Getting Started](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Getting-Started) · [Models and Files](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Models-and-Files) · [Ideogram 4 or 4.6](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Ideogram-4-or-4.6) |
+| Make | [Writing Prompts and JSON Captions](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Writing-Prompts-and-JSON-Captions) · [Magic Prompt](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Magic-Prompt) · [Text Rendering](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Text-Rendering) · [Layout with Boxes](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Layout-with-Boxes) · [Sizes and Aspect Ratios](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Sizes-and-Aspect-Ratios) |
+| Edit | [Editing](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Editing) · [Reference Pictures](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Reference-Pictures) |
+| Tune | [Guidance and Schedules](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Guidance-and-Schedules) · [LoRAs](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/LoRAs) · [LoRAs per Box](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/LoRAs-per-Box) |
+| Reference | [Settings](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Settings) · [Performance and Memory](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Performance-and-Memory) · [API](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/API) · [Troubleshooting](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Troubleshooting) · [Technical Details](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Technical-Details) |
 
 ---
 

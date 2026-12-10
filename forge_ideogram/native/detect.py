@@ -91,8 +91,19 @@ def detect(state_dict, prefix="") -> dict | None:
 _headers: dict = {}
 
 
+def _gguf_header(path) -> dict | None:
+    """A GGUF file's tensors as header entries ({"shape"} in torch order), through the gguf package Forge ships."""
+    try:
+        import gguf
+
+        reader = gguf.GGUFReader(str(path), "r")
+        return {t.name: {"shape": [int(n) for n in reversed(t.shape.tolist())]} for t in reader.tensors}
+    except Exception:  # noqa: BLE001 - no gguf package, or not a GGUF file
+        return None
+
+
 def read_header(path) -> dict | None:
-    """The tensor entries of a .safetensors file's header (no __metadata__), or None."""
+    """The tensor entries of a .safetensors file's header (no __metadata__), or of a .gguf file; None otherwise."""
     try:
         stamp = (str(path), os.path.getmtime(path), os.path.getsize(path))
     except (OSError, TypeError):
@@ -108,6 +119,8 @@ def read_header(path) -> dict | None:
                         header.pop("__metadata__", None)
             except (OSError, ValueError, struct.error):
                 header = None
+        elif str(path).lower().endswith(".gguf"):
+            header = _gguf_header(path)
         if len(_headers) > 256:
             _headers.clear()
         _headers[stamp] = header

@@ -36,6 +36,17 @@ if ENABLED:
     script_callbacks.on_after_component(_sampling.capture)
     script_callbacks.on_script_unloaded(_sampling.reset)
 
+    def _api(demo, app):
+        try:
+            from forge_ideogram.native import api
+
+            api.register(demo, app)
+        except Exception:  # noqa: BLE001 - the extension works without its API route
+            print("[Ideogram] the Magic Prompt API route could not be added:")
+            traceback.print_exc()
+
+    script_callbacks.on_app_started(_api)
+
     class IdeogramScript(scripts.Script):
         """Ideogram 4.6's own sampling settings and edit size (sampling.py), and snapback after an edit."""
 

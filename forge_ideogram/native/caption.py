@@ -144,6 +144,34 @@ def prepare(text: str) -> str:
     return out + (" " + after if after else "")
 
 
+# --- captions cut at their "#" colors
+
+# "#" and "//" start a comment that runs to the end of the line, "/* */" encloses one: Forge Neo strips them (Settings >
+# "Enable comments", on by default) and sd-dynamic-prompts cuts at "#" too. That takes a caption's hex colors
+# ("#F2E3C6") with the rest of the line, which for a minified caption is the rest of the caption: the model then reads a
+# broken JSON and draws the placeholder its training set had for blocked pictures. Forge still holds the prompt as
+# written (p.prompt), so when the prompt the model would get is the caption as written less its comments (and braces),
+# the caption as written is used instead; anything else done to it (a wildcard, a variant) makes them differ, and the
+# prompt is left as it came. The same fix as the MOSS-Image and Ming-Image extensions'.
+_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+_COMMENT = re.compile(r"[^\S\n]*(#|//).*")
+_SPACES = re.compile(r"\s+")
+
+
+def _without_comments_and_braces(text: str) -> str:
+    text = _COMMENT.sub("", _BLOCK_COMMENT.sub("", text))
+    return _SPACES.sub(" ", text.replace("{", "").replace("}", "")).strip()
+
+
+def recover_from_comments(written, processed: str) -> str:
+    """processed, or the prompt as written when processed is only its caption less "#" comments (and braces)."""
+    if not isinstance(written, str) or processed == written or not is_json(written):
+        return processed
+    if _without_comments_and_braces(written) != _without_comments_and_braces(processed):
+        return processed
+    return written
+
+
 # --- captions from boxes
 
 

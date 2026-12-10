@@ -21,11 +21,18 @@ from .text_engine import IdeogramTextEngine
 LOADER_FLAGS = ("kontext", "edit", "qwen21", "klein", "wan", "pid", "anima", "krea2", "moss")
 
 
+# The loaded Ideogram engine, held until Forge has unloaded it (patches._hook_unload): Forge drops sd_model before it
+# unloads the models, and keeps only weak references to them, so an engine with no other reference would be collected
+# in between and leave a dead entry that breaks the unload (the next checkpoint change fails).
+ALIVE: list = []
+
+
 class IdeogramEngine(ForgeDiffusionEngine):
     matched_guesses = [Ideogram]
 
     def __init__(self, estimated_config, huggingface_components):
         super().__init__(estimated_config, huggingface_components)
+        ALIVE[:] = [self]
 
         clip = CLIP(model_dict={TEXT_ENCODER: huggingface_components["text_encoder"]},
                     tokenizer_dict={TEXT_ENCODER: huggingface_components["tokenizer"]})

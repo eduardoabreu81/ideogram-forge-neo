@@ -293,6 +293,16 @@ def delta(x: torch.Tensor, lr: LowRank) -> torch.Tensor:
     return ((x @ lr.down.t()) @ lr.up.t()) * lr.scale
 
 
+def add_weighted(out: torch.Tensor, x: torch.Tensor, pairs) -> torch.Tensor:
+    """out + sum_r w_r * delta_r(x); pairs [(LowRank, w)] with w of shape (B, L) for x of shape (B, L, in), or None for
+    the whole output (a global LoRA, or an input with no token axis)."""
+    for lr, w in pairs:
+        h = x @ lr.down.t()
+        h = h * lr.scale if w is None else h * (w * lr.scale).to(h.dtype).unsqueeze(-1)
+        out = out + h.to(out.dtype) @ lr.up.t().to(out.dtype)
+    return out
+
+
 def subtract_outside(out: torch.Tensor, x: torch.Tensor, pairs) -> torch.Tensor:
     """out - sum_r (1 - w_r) * delta_r(x); pairs [(LowRank, w)] with w of shape (B, L) for x of shape (B, L, in).
 

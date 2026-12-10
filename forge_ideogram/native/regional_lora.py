@@ -5,6 +5,11 @@
 # of the batch. The DiT tells this module the layout of each pass ([text | references | picture], or the picture alone
 # for Ideogram 4's unconditional pass), so the weights always line up with the sequence. No Forge file and no class is
 # changed; release() removes every hook.
+#
+# Ideogram 4's unconditional model (guidance.py) is a second DiT that Forge's LoRAs never reach: with the LoRA in the
+# conditional pass alone, the guidance (7 x cond - 6 x uncond) multiplies its effect by 7, burning the picture and
+# overriding the scene. So the prompt's LoRAs are added to that model too, as hooks: a global LoRA whole, a regional one
+# inside its boxes.
 
 import logging
 import os
@@ -49,6 +54,9 @@ class _State:
         self.entries: dict[str, list[tuple[int, regional.LowRank]]] = {}
         self.handles: list = []
         self.dit = None
+        # the unconditional model's LoRAs: module path -> [(spec index, or -1 for a global LoRA, low rank)]
+        self.uncond_entries: dict[str, list[tuple[int, regional.LowRank]]] = {}
+        self.uncond_dit = None
         # the pass running: (specs, rows, sequence) weights and the lengths of its parts
         self.weights = None
         self.parts = None  # (text_len, ref_len, image_len)
@@ -237,7 +245,7 @@ def rows_cond(transformer_options, rows: int) -> list[bool]:
 def begin(dit, layout, rows: int, transformer_options, device, dtype):
     """Before the blocks of one pass: the weights of its sequence. layout = (text_len, gh, gw, grids) as the DiT packs
     it. Returns whether regional LoRA is active for this pass."""
-    if not state.specs or dit is not state.dit:
+    if not state.specs or dit not in (state.dit, state.uncond_dit):
         return False
     text_len, gh, gw, grids = layout
     ref_len = sum(rh * rw for rh, rw in grids)
@@ -337,34 +345,111 @@ def describe(specs: list[Spec]) -> str:
     return "; ".join(f"{s.name}: box {'+'.join(str(i + 1) for i in s.elements)}" for s in specs)
 
 
+def _add_hook(path):
+    def add(module, inputs, output):
+        entries = state.uncond_entries.get(path)
+        x = inputs[0] if inputs else None
+        if not entries or not torch.is_tensor(x):
+            return output
+        weights = _weights_for(x, path) if any(i >= 0 for i, _ in entries) else None
+        pairs = []
+        for i, lr in entries:
+            if lr.up.device != x.device or lr.up.dtype != x.dtype:
+                moved = lr.to(x.device, x.dtype)
+                lr.up, lr.down = moved.up, moved.down
+            pairs.append((lr, None if i < 0 or weights is None else weights[i]))
+        return regional.add_weighted(output, x, pairs)
+
+    return add
+
+
+def mirror_unconditional(p, unet_model, specs: list[Spec]) -> list[str]:
+    """Ideogram 4's unconditional model takes the LoRAs of the prompt as well (global ones whole, regional ones in
+    their boxes); returns their descriptions."""
+    from . import guidance
+
+    dit = unet_model.diffusion_model
+    if getattr(dit, "has_references", True) or not settings.unconditional_loras_enabled():
+        return []
+    weights = guidance.current()
+    if weights is None or weights.kind != "model" or weights.dit is None:
+        return []
+    prompt = (getattr(p, "all_hr_prompts", None) if getattr(p, "is_hr_pass", False) else None) or p.all_prompts
+    start = p.iteration * p.batch_size
+    prompt = (prompt[start:start + 1] or prompt[:1] or [""])[0]
+    strengths: dict[str, float] = {}
+    for mention in regional.mentions(prompt):  # Forge loads a LoRA once per mention
+        strengths[mention.name] = strengths.get(mention.name, 0.0) + mention.unet
+    regional_index = {spec.name: i for i, spec in enumerate(specs)}
+    other = weights.dit
+    modules = dict(other.named_modules())
+    entries: dict[str, list] = {}
+    described = []
+    for name, strength in strengths.items():
+        if name in regional_index:
+            index = regional_index[name]
+            layers = specs[index].layers
+            described.append(f"{name} (box {'+'.join(str(i + 1) for i in specs[index].elements)})")
+        else:
+            if strength == 0:
+                continue
+            filename = _lora_file(name)
+            if filename is None:
+                continue
+            found, skipped = lowrank_layers(filename, unet_model)
+            if skipped:
+                _warn_once(f"uncond-skipped:{name}", f"LoRA '{name}': {skipped} layer(s) are not plain LoRA and do not "
+                                                     "reach the unconditional model")
+            index = -1
+            layers = {path: regional.LowRank(lr.up, lr.down, lr.scale * strength) for path, lr in found.items()}
+            described.append(name)
+        for path, lr in layers.items():
+            if path in modules:
+                entries.setdefault(path, []).append((index, lr))
+    hook_unconditional(other, entries)
+    return described if entries else []
+
+
+def hook_unconditional(dit, entries: dict[str, list]) -> None:
+    """entries: module path -> [(spec index, or -1 for a global LoRA, low rank)] added to that model's outputs."""
+    for path in entries:
+        state.handles.append(dit.get_submodule(path).register_forward_hook(_add_hook(path)))
+    state.uncond_entries, state.uncond_dit = entries, (dit if entries else None)
+
+
 def prepare(p) -> None:
-    """Before each sampling (first pass and Hires fix): the batch's LoRAs tagged only inside elements are kept there."""
+    """Before each sampling (first pass and Hires fix): the batch's LoRAs tagged only inside elements are kept there,
+    and Ideogram 4's unconditional model takes the prompt's LoRAs too."""
     release()
     model = getattr(p, "sd_model", None)
-    if not getattr(model, "is_ideogram", False) or not settings.regional_lora_enabled():
+    if not getattr(model, "is_ideogram", False):
         return
-    if getattr(p, "_ad_inner", False):  # ADetailer's crops: the boxes no longer line up
-        return
-    hires = getattr(p, "is_hr_pass", False)
-    source = p.all_hr_prompts if hires and getattr(p, "all_hr_prompts", None) else p.all_prompts
-    start = p.iteration * p.batch_size
-    prompts = source[start:start + p.batch_size] or source
-    try:
-        layouts, global_names = collect(model.text_engine_ideogram, prompts)
-        if not layouts:
-            return
-        unet = model.forge_objects.unet
-        specs = build_specs(layouts, global_names, unet.model)
-        if not specs:
-            return
-        from backend import memory_management
+    unet = model.forge_objects.unet
+    specs: list[Spec] = []
+    if settings.regional_lora_enabled() and not getattr(p, "_ad_inner", False):  # ADetailer: boxes no longer line up
+        hires = getattr(p, "is_hr_pass", False)
+        source = p.all_hr_prompts if hires and getattr(p, "all_hr_prompts", None) else p.all_prompts
+        start = p.iteration * p.batch_size
+        prompts = source[start:start + p.batch_size] or source
+        try:
+            layouts, global_names = collect(model.text_engine_ideogram, prompts)
+            specs = build_specs(layouts, global_names, unet.model) if layouts else []
+            if specs:
+                from backend import memory_management
 
-        patch(unet.model.diffusion_model, specs, layouts, memory_management.get_torch_device(),
-              getattr(unet.model, "computation_dtype", None))
-        p.extra_generation_params[INFOTEXT] = describe(specs)
-        for spec in specs:
-            logger.info(f"[Ideogram] LoRA '{spec.name}' kept in box {[i + 1 for i in spec.elements]} "
-                        f"({len(spec.layers)} layers)")
+                patch(unet.model.diffusion_model, specs, layouts, memory_management.get_torch_device(),
+                      getattr(unet.model, "computation_dtype", None))
+                p.extra_generation_params[INFOTEXT] = describe(specs)
+                for spec in specs:
+                    logger.info(f"[Ideogram] LoRA '{spec.name}' kept in box {[i + 1 for i in spec.elements]} "
+                                f"({len(spec.layers)} layers)")
+        except Exception:  # noqa: BLE001
+            logger.exception("[Ideogram] regional LoRA failed; the LoRAs stay global")
+            release()
+            specs = []
+    try:
+        mirrored = mirror_unconditional(p, unet.model, specs)
+        if mirrored:
+            print(f"[Ideogram] unconditional model with the prompt's LoRAs: {', '.join(mirrored)}")
     except Exception:  # noqa: BLE001
-        logger.exception("[Ideogram] regional LoRA failed; the LoRAs stay global")
-        release()
+        logger.exception("[Ideogram] the prompt's LoRAs could not reach the unconditional model")

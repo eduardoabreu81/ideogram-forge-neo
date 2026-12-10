@@ -29,10 +29,14 @@ OPTIONS = {
                           "pipeline does ; needs an unconditional model or LoRA below, otherwise the negative prompt "
                           "runs as usual"),
     "ideogram_unconditional": (AUTOMATIC, "[Ideogram 4] Unconditional weights",
-                               "ideogram4_unconditional_*.safetensors (Comfy-Org/Ideogram-4) in a checkpoint folder, "
+                               "ideogram4_unconditional_*.safetensors (Comfy-Org/Ideogram-4) or *uncond*.gguf in a checkpoint folder, "
                                "or ostris' ideogram_4_unconditional_lora in the LoRA folder ; Automatic takes the "
                                "full model when there is one, else the LoRA"),
     "ideogram_unconditional_lora_strength": (1.0, "[Ideogram 4] Unconditional LoRA strength", ""),
+    "ideogram_unconditional_loras": (True, "[Ideogram 4] The prompt's LoRAs in the unconditional model too",
+                                     "with the full unconditional model, the prompt's LoRAs act in both passes of the "
+                                     "guidance (in their boxes for regional ones); off, as diffusers runs it, the "
+                                     "guidance multiplies a LoRA's effect about 7 times"),
     "ideogram_polish": (True, "[Ideogram 4] Polish steps",
                         "the last steps run at the polish guidance (Ideogram's presets: 7, then 3)"),
     "ideogram_polish_guidance": (3.0, "[Ideogram 4] Polish guidance", "used only when CFG is above it"),
@@ -145,6 +149,10 @@ def snapback_shade() -> bool:
     return bool(_get("ideogram_snapback_shade"))
 
 
+def unconditional_loras_enabled() -> bool:
+    return bool(_get("ideogram_unconditional_loras"))
+
+
 def regional_lora_enabled() -> bool:
     return bool(_get("ideogram_regional_lora"))
 
@@ -189,7 +197,7 @@ CACHE_SECONDS = 30.0
 
 
 def unconditional_files() -> list[tuple[str, str]]:
-    """(kind hint, path) of every .safetensors whose name says unconditional, full models first. The folders are
+    """(kind hint, path) of every .safetensors or .gguf whose name says unconditional, full models first. The folders are
     walked at most every CACHE_SECONDS: guidance asks at every step."""
     if time.monotonic() - _files_cache["time"] < CACHE_SECONDS:
         return list(_files_cache["files"])
@@ -197,7 +205,7 @@ def unconditional_files() -> list[tuple[str, str]]:
     for kind, folder in _folders():
         for root, _, files in os.walk(folder):
             for name in files:
-                if name.lower().endswith(".safetensors") and "uncond" in name.lower():
+                if name.lower().endswith((".safetensors", ".gguf")) and "uncond" in name.lower():
                     found.append((kind, os.path.join(root, name)))
     found.sort(key=lambda item: (item[0] != "model", item[1].lower()))
     _files_cache.update(time=time.monotonic(), files=found)

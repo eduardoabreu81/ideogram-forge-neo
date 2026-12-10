@@ -102,6 +102,32 @@ def test_weight_zero_outside_takes_the_lora_away():
     torch.testing.assert_close(seen["out"][:, 1:], plain[:, 1:], rtol=1e-5, atol=1e-6)
 
 
+def test_unconditional_model_takes_the_loras():
+    """Ideogram 4's unconditional model gets the prompt's LoRAs as hooks: a global one acts as if merged, and a regional
+    one whose box covers the picture too (its image-only pass has no text)."""
+    base = tiny()
+    layers = lowranks(base)
+    torch.manual_seed(4)
+    x, sigma = torch.randn(1, 128, 2, 3), torch.tensor([0.5])
+    expected = merged(base, layers).compute(x, sigma, None, {}, image_only=True)
+    options = {"cond_or_uncond": [regional_lora.UNCOND]}
+    regional_lora.hook_unconditional(base, {path: [(-1, lr)] for path, lr in layers.items()})
+    try:
+        out = base.compute(x, sigma, None, options, image_only=True)
+    finally:
+        regional_lora.release()
+    torch.testing.assert_close(out, expected, rtol=1e-5, atol=1e-6)
+    other = tiny()
+    activate(other, layers, make_layout(5, [0]))  # the conditional model's regional state (another DiT here)
+    regional_lora.state.dit = tiny()
+    regional_lora.hook_unconditional(base, {path: [(0, lr)] for path, lr in layers.items()})
+    try:
+        out = base.compute(x, sigma, None, options, image_only=True)
+    finally:
+        regional_lora.release()
+    torch.testing.assert_close(out, expected, rtol=1e-5, atol=1e-6)
+
+
 def test_weights_follow_the_sequence_with_references_and_image_only():
     dit = tiny(512)
     layout = make_layout(9, [1, 2], box=(0.0, 0.5, 1.0, 1.0))
