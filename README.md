@@ -1,4 +1,6 @@
-<p align="center"><img src=".github/banner.jpg" alt="Ideogram for Forge Neo banner"/></p>
+<p align="center">
+  <img src=".github/banner.jpg" alt="Ideogram for Forge Neo banner"/>
+</p>
 
 # 🅸 Ideogram for Forge Neo
 
