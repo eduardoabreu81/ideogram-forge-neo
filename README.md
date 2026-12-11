@@ -8,7 +8,7 @@
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40.0-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-0.2.0-brightgreen)](https://github.com/eduardoabreu81/ideogram-forge-neo)
+[![Version](https://img.shields.io/badge/Version-0.2.1-brightgreen)](https://github.com/eduardoabreu81/ideogram-forge-neo)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-green.svg)](LICENSE)
 
 > **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)**
@@ -44,6 +44,10 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 ---
 
 ## 🆕 What's New
+
+### v0.2.1 - Models in Other Folders
+
+- **Magic Prompt finds its LoRA in the folders Forge Neo borrows** - with `--forge-ref-a1111-home`, `--forge-ref-comfy-home`, `extra_model_paths.yaml`, `--lora-dirs` or `--text-encoder-dirs`, the Magic Prompt LoRA is found in those folders too, not only in Forge Neo's own `models/Lora`; the same goes for the unconditional model or LoRA of Ideogram's guidance ([#1](https://github.com/eduardoabreu81/ideogram-forge-neo/issues/1), thanks to [@Saucermote](https://github.com/Saucermote))
 
 ### v0.2.0 - Forge Neo's New Presets
 
