@@ -34,6 +34,8 @@ def _rewrite(tab, prompt, width, height, seed, image=None) -> str | None:
         gr.Warning("Write a prompt first")
         return None
     seed = int(seed) if seed is not None and int(seed) >= 0 else random.randrange(2**31)
+    if not hasattr(image, "convert"):  # no picture, or not a PIL one: a plain text-to-image caption
+        image = None
     try:
         with queue_lock:  # the GPU is shared with generations
             engine = magic_prompt.loaded_engine()

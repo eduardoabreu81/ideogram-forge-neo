@@ -87,6 +87,7 @@ def page_values(kind, steps, cfg, scheduler, base=None):
 
 COMPONENTS: dict = {}
 BOUND: set = set()
+PENDING: set = set()  # "img2img_image" between the canvas's HTML block and its background picture
 
 
 def _update(value, steps, cfg, scheduler):
@@ -125,10 +126,21 @@ OTHERS = ("prompt", "width", "height", "seed")
 
 
 def capture(component, **kwargs):
-    """on_after_component: keep the components the switch and the accordion need, and bind a tab once it has them."""
+    """on_after_component: keep the components the switch and the accordion need, and bind a tab once it has them.
+
+    "img2img_image" is the img2img picture: Forge Neo's ForgeCanvas gives that elem_id to its HTML block, and the
+    picture itself is the canvas's background LogicalImage that follows it (a PIL image, or None when empty)."""
     elem_id = getattr(component, "elem_id", None) or ""
+    classes = getattr(component, "elem_classes", None) or []
+    if elem_id == "img2img_image":
+        PENDING.add("img2img_image")
+        return
+    if "img2img_image" in PENDING and "logical_image_background" in (classes if isinstance(classes, list) else [classes]):
+        PENDING.discard("img2img_image")
+        COMPONENTS["img2img_image"] = component
+        return
     tab, _, name = elem_id.partition("_")
-    if elem_id == "img2img_image" or (tab in ("txt2img", "img2img") and name in OTHERS):
+    if tab in ("txt2img", "img2img") and name in OTHERS:
         COMPONENTS[elem_id] = component
     if elem_id == CHECKPOINT or (tab in ("txt2img", "img2img") and name in CONTROLS):
         COMPONENTS[elem_id] = component
@@ -139,3 +151,4 @@ def capture(component, **kwargs):
 def reset(*args):
     COMPONENTS.clear()
     BOUND.clear()
+    PENDING.clear()
