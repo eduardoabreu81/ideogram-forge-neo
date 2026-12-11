@@ -109,7 +109,8 @@ class IdeogramEngine(ForgeDiffusionEngine):
         # the same mean as the model's own preset
         schedule.set_size(width, height)
         _, _, mu, _, alpha, *_ = schedule.IDEOGRAM46 if self.ideogram_references else schedule.DEFAULT
-        self.forge_objects.unet.model.predictor.set_parameters(shift=schedule.shift_of(width, height, mu, alpha))
+        shift = schedule.shift_of(width, height, mu, alpha)
+        self.forge_objects.unet.model.predictor.set_parameters(shift=shift)
         # Ideogram 4's unconditional model, loaded with this one for the sampling (guidance.py)
         if not self.ideogram_references:
             unet = self.forge_objects.unet
@@ -118,6 +119,10 @@ class IdeogramEngine(ForgeDiffusionEngine):
                 patcher._ideogram = True
                 extra.append(patcher)
             unet.extra_model_patchers_during_sampling = extra
+        # what a newer Forge Neo writes as Shift / Hires Shift in the infotext, as its base set_shift returns it: None
+        # without use_shift, which this engine leaves off (no Shift slider), so the infotext has no Shift, as with an
+        # older Forge Neo
+        return shift if self.use_shift else None
 
     def snapback_info(self, p, image):
         """For a stand-alone Snapback extension: what an edit restores from (snapback.edit_info), or None."""
