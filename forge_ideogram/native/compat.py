@@ -5,6 +5,8 @@
 import importlib
 import inspect
 
+# The UI preset is not here: presets.py adapts to either preset system of Forge Neo, and without one the model still
+# works
 REQUIRED = {
     "backend.args": ("dynamic_args",),
     "backend.attention": ("attention_function",),
@@ -24,7 +26,6 @@ REQUIRED = {
     "backend.text_processing._comfy": ("SDClipModel", "SDTokenizer", "INF"),
     "backend.text_processing.emphasis": ("EmphasisNone", "uses_emphasis"),
     "backend.utils": ("load_torch_file",),
-    "modules_forge.presets": ("PresetArch", "SAMPLERS", "SCHEDULERS", "STEPS", "CFG", "register"),
     "modules.sd_schedulers": ("Scheduler", "all_schedulers", "schedulers", "schedulers_map"),
     "modules.sd_samplers_kdiffusion": ("KDiffusionSampler",),
     "huggingface_guess.detection": ("detect_unet_config",),

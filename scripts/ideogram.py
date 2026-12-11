@@ -36,6 +36,13 @@ if ENABLED:
     script_callbacks.on_after_component(_sampling.capture)
     script_callbacks.on_script_unloaded(_sampling.reset)
 
+    try:
+        from forge_ideogram.native import presets as _presets
+
+        _presets.hook()  # Forge Neo's preset registry: on every load, since a UI reload clears the callbacks
+    except Exception as e:  # noqa: BLE001 - the model still works without its UI preset
+        print(f"[Ideogram] could not add its UI preset: {e}")
+
     def _api(demo, app):
         try:
             from forge_ideogram.native import api
