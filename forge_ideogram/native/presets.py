@@ -2,7 +2,7 @@
 # An "ideogram" UI preset, added at runtime, in whichever preset system the installed Forge Neo has:
 #   - the preset registry (Forge Neo's presets rewrite): presets are JSON files, and an extension adds an architecture
 #     with register_arch from on_ui_settings, since Forge clears them before every UI build. The preset then shows in
-#     the Presets Editor, where the user can change it (user.json keeps the changes);
+#     the Preset Editor, where the user can change it (user.json keeps the changes);
 #   - before it: PresetArch gains a member and the preset's options are registered through Forge Neo's own
 #     presets.register, so they behave like every other preset's.
 # Its defaults are Ideogram 4's V4_DEFAULT_20 in both; Ideogram 4.6's own settings are switched to by sampling.py.
