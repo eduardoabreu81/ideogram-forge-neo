@@ -8,7 +8,7 @@
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40.0-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-0.2.1-brightgreen)](https://github.com/eduardoabreu81/ideogram-forge-neo)
+[![Version](https://img.shields.io/badge/Version-0.2.2-brightgreen)](https://github.com/eduardoabreu81/ideogram-forge-neo)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-green.svg)](LICENSE)
 
 > **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)**
@@ -44,6 +44,11 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 ---
 
 ## 🆕 What's New
+
+### v0.2.2 - The Right Magic Prompt LoRA
+
+- **Magic Prompt uses Ideogram's LoRA, whatever else is in your folders** - since v0.2.1 it looks in more folders, and it could take another file with "magic" and "prompt" in its name, which made it write nonsense instead of a caption; it now checks a file's layers before using it, prefers Ideogram's file names, skips the others with a line in the console and prints the full path of the one it loads ([#1](https://github.com/eduardoabreu81/ideogram-forge-neo/issues/1), thanks to [@Saucermote](https://github.com/Saucermote))
+- **A warning when the text encoder isn't Ideogram's** - Magic Prompt says so in the console when the selected text encoder has few of the LoRA's layers
 
 ### v0.2.1 - Models in Other Folders
 
