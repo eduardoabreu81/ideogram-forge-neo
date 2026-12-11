@@ -16,6 +16,7 @@ import io
 import json
 import math
 import os
+import re
 import time
 
 import torch
@@ -123,22 +124,94 @@ def lora_files() -> list[str]:
 
 _lora = {"path": None, "delta": None}
 
+# the names Ideogram's LoRA and its public copy are published under: tried first, whatever the folder order
+KNOWN_LORAS = ("qwen3vl_8b_ideogram_4.6_magic_prompt_lora", "ideogram46_magic_prompt")
+# a layer of Qwen3-VL's language model, as the LoRA names it once its prefixes are off (TE_PREFIXES, TE_RENAMES)
+LANGUAGE_LAYER = re.compile(r"^model\.layers\.\d+\.(self_attn\.[qkvo]_proj|mlp\.(gate|up|down)_proj)$")
+# Ideogram's LoRA reaches 252 of them (36 layers x 7 projections); far fewer is another model's LoRA
+MIN_LANGUAGE_LAYERS = 100
+
+
+def lora_layers(keys) -> set[str]:
+    """The layers a LoRA's tensor names reach, as LoraDelta reads them (the down and up matrices both there)."""
+    keys = set(keys)
+    layers = set()
+    for key in keys:
+        for down_name, up_name in lora_delta.PAIR_NAMES:
+            if key.endswith(f".{down_name}.weight"):
+                base = key[: -len(f"{down_name}.weight")]
+                if base + f"{up_name}.weight" in keys:
+                    layers.add(lora_delta.layer_name(base[:-1], TE_PREFIXES, TE_RENAMES))
+                break
+    return layers
+
+
+def language_layers(keys) -> int:
+    """How many of Qwen3-VL's language-model layers a LoRA with these tensor names reaches."""
+    return sum(1 for layer in lora_layers(keys) if LANGUAGE_LAYER.match(layer))
+
+
+_checked: dict = {}
+
+
+def _file_keys(path: str):
+    from safetensors import safe_open
+
+    with safe_open(path, framework="pt") as f:
+        return list(f.keys())
+
+
+def is_magic_prompt_lora(path: str, keys_of=None) -> bool:
+    """Whether a file is a LoRA of Qwen3-VL's language model, from its header alone (no tensor is loaded); a file
+    named magic_prompt for another model (a Stable Diffusion LoRA, say) is not."""
+    try:
+        stat = os.stat(path)
+        key = (path, stat.st_size, stat.st_mtime)
+    except OSError:
+        return False
+    if key not in _checked:
+        try:
+            _checked[key] = language_layers((keys_of or _file_keys)(path)) >= MIN_LANGUAGE_LAYERS
+        except Exception:  # noqa: BLE001 - not a readable safetensors: not the LoRA
+            _checked[key] = False
+    return _checked[key]
+
+
+def pick_lora(files, keys_of=None) -> tuple[str | None, list[str]]:
+    """(the Magic Prompt LoRA to use, the candidates passed over): the known names first, then the others, each in
+    path order; the first whose layers are Qwen3-VL's."""
+    def known(path):
+        name = os.path.basename(path).lower()
+        return next((i for i, stem in enumerate(KNOWN_LORAS) if stem in name), len(KNOWN_LORAS))
+
+    skipped = []
+    for path in sorted(files, key=lambda p: (known(p), p)):
+        if is_magic_prompt_lora(path, keys_of):
+            return path, skipped
+        skipped.append(path)
+    return None, skipped
+
 
 def lora(path: str | None = None) -> "lora_delta.LoraDelta":
-    path = path or next(iter(lora_files()), None)
+    skipped = []
+    if path is None:
+        path, skipped = pick_lora(lora_files())
+    for other in skipped:
+        print(f"[Ideogram] Magic Prompt: {other} is not Ideogram's Magic Prompt LoRA (no Qwen3-VL layers), skipped")
     if path is None:
         raise FileNotFoundError("Magic Prompt needs Ideogram 4.6's Magic Prompt LoRA (0.84 GB) in models/Lora: "
                                 "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors from "
                                 "huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy (loras folder; accept the license "
                                 "there first), or ideogram46_magic_prompt_bf16.safetensors from the public copy "
                                 "huggingface.co/AI-Joe-git/Ideogram-4.6-dev-ComfyUI-INT8. Any .safetensors with "
-                                "'magic' and 'prompt' in its name is found; it works with Ideogram 4 too")
+                                "'magic' and 'prompt' in its name is found; it works with Ideogram 4 too"
+                                + (f" ({len(skipped)} file(s) with those words are not it)" if skipped else ""))
     if _lora["path"] != path:
         from safetensors.torch import load_file
 
         _lora["delta"] = lora_delta.LoraDelta(load_file(path), 1.0, TE_PREFIXES, TE_RENAMES)
         _lora["path"] = path
-        print(f"[Ideogram] Magic Prompt LoRA {os.path.basename(path)}: {len(_lora['delta'])} layers")
+        print(f"[Ideogram] Magic Prompt LoRA {path}: {len(_lora['delta'])} layers")
     return _lora["delta"]
 
 
@@ -272,7 +345,11 @@ def _ask(engine, system, user, images=(), seed=0):
 
     memory_management.load_model_gpu(engine.forge_objects.clip.patcher)
     text_engine = engine.text_engine_ideogram
-    with lora().applied(text_engine.text_encoder.transformer):
+    with lora().applied(text_engine.text_encoder.transformer) as applied:
+        if len(applied.handles) < MIN_LANGUAGE_LAYERS:
+            # the LoRA's layers are Qwen3-VL's, and this text encoder has few of them: not Ideogram's Qwen3-VL 8B
+            print(f"[Ideogram] Magic Prompt: the text encoder has only {len(applied.handles)} of the LoRA's layers; "
+                  "is it Ideogram's Qwen3-VL 8B (qwen3vl_8b_...)?")
         reply = generate(text_engine.text_encoder, text_engine.tokenizer, chat(system, user, len(images)), images,
                          settings.magic_max_tokens(), settings.magic_temperature(), seed)
     data = first_json(reply)

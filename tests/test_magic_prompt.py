@@ -200,3 +200,46 @@ def test_lora_found_in_the_folders_forge_adds(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "modules.shared", shared)
     names = sorted(Path(p).name for p in M.lora_files())
     assert names == ["ideogram46_magic_prompt_bf16.safetensors", "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors"]
+
+
+def _lora_keys():
+    import gzip
+    import json
+
+    with gzip.open(Path(__file__).parent / "fixtures" / "magic_prompt_lora_keys.json.gz", "rt", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def test_the_magic_prompt_lora_reaches_qwen3vl_language_layers():
+    """The header of the public copy of Ideogram's LoRA (ideogram46_magic_prompt_bf16): 368 layers, the 252 of the
+    language model among them; a Stable Diffusion LoRA reaches none."""
+    keys = _lora_keys()
+    assert len(M.lora_layers(keys)) == 368
+    assert M.language_layers(keys) == 252
+    sd = ["lora_te1_text_model_encoder_layers_0_mlp_fc1.lora_down.weight",
+          "lora_te1_text_model_encoder_layers_0_mlp_fc1.lora_up.weight",
+          "lora_unet_down_blocks_0_attentions_0_proj_in.lora_down.weight",
+          "lora_unet_down_blocks_0_attentions_0_proj_in.lora_up.weight"]
+    assert M.language_layers(sd) == 0
+
+
+def test_another_models_magic_prompt_file_is_passed_over(tmp_path):
+    """A file named magic_prompt that is not Ideogram's LoRA (issue #1: v0.2.1 looked in more folders and could take
+    it, being first in path order) is skipped; the known names come first, then the others, in path order."""
+    real = _lora_keys()
+    sd = ["lora_unet_x.lora_down.weight", "lora_unet_x.lora_up.weight"]
+    files = {"a_sdxl_magic_prompt_style.safetensors": sd,
+             "b_my_magic_prompt_copy.safetensors": real,
+             "z_ideogram46_magic_prompt_bf16.safetensors": real}
+    for name in files:
+        (tmp_path / name).write_bytes(b"")
+    paths = [str(tmp_path / name) for name in files]
+    keys_of = lambda path: files[Path(path).name]  # noqa: E731
+    M._checked.clear()
+    picked, skipped = M.pick_lora(paths, keys_of)
+    assert Path(picked).name == "z_ideogram46_magic_prompt_bf16.safetensors"
+    assert skipped == []
+    picked, skipped = M.pick_lora(paths[:2], keys_of)
+    assert Path(picked).name == "b_my_magic_prompt_copy.safetensors"
+    assert [Path(p).name for p in skipped] == ["a_sdxl_magic_prompt_style.safetensors"]
+    assert M.pick_lora(paths[:1], keys_of) == (None, paths[:1])
