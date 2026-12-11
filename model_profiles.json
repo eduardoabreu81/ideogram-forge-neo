@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "profiles": [
+    {"preset": "ideogram", "name": "Ideogram 4 default", "values": {"sampler": "Euler", "scheduler": "Ideogram 4 Default", "steps": 20, "cfg": 7.0}},
+    {"preset": "ideogram", "name": "Ideogram 4 fast", "values": {"sampler": "Euler", "scheduler": "Ideogram 4 Turbo", "steps": 12, "cfg": 7.0}},
+    {"preset": "ideogram", "name": "Ideogram 4 best", "values": {"sampler": "Euler", "scheduler": "Ideogram 4 Quality", "steps": 48, "cfg": 7.0}},
+    {"preset": "ideogram", "name": "Ideogram 4.6", "values": {"sampler": "Euler", "scheduler": "Ideogram 4.6", "steps": 12, "cfg": 1.0}}
+  ]
+}
