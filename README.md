@@ -8,7 +8,7 @@
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40.0-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-0.1.0-brightgreen)](https://github.com/eduardoabreu81/ideogram-forge-neo)
+[![Version](https://img.shields.io/badge/Version-0.1.1-brightgreen)](https://github.com/eduardoabreu81/ideogram-forge-neo)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-green.svg)](LICENSE)
 
 > **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)**
@@ -44,6 +44,10 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 ---
 
 ## 🆕 What's New
+
+### v0.1.1 - Magic Prompt In img2img
+
+- **Magic Prompt works in img2img** - the ✨ Magic Prompt and 🎲 Another version buttons stopped with `'str' object has no attribute 'convert'` in the img2img tab; they now read the img2img picture and write the edit instruction from it, or a plain caption when there is no picture ([#1](https://github.com/eduardoabreu81/ideogram-forge-neo/issues/1), thanks to [@Saucermote](https://github.com/Saucermote))
 
 ### v0.1.0 - First Release
 
