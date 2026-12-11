@@ -58,7 +58,7 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 - **RTX 20 and older** - an exact float16 path for cards without bf16
 - **JSON captions checked and put in the trained order**, with Ideogram's own verifier, and drawn with the mouse in [Regional Boxes](https://github.com/eduardoabreu81/sd-regional-boxes-neo) 0.7.0
 - **A LoRA in a box acts only inside it** - a `<lora:...>` tag in one element of the caption keeps that LoRA to the element's box and words
-- Ideogram's schedules, the **ideogram** UI preset and Ideogram 4.6's own settings switched to by themselves
+- Ideogram's schedules, the **Ideogram** UI preset and Ideogram 4.6's own settings switched to by themselves
 - **LoRAs that do not burn under Ideogram 4's guidance** - your LoRAs reach the unconditional model too
 - **Magic Prompt's 🎲 Another version and ↩ Restore original**, and a Magic Prompt route in Forge's API
 - **Smaller files**: GGUF for Ideogram 4 and its unconditional model, PotatoForge's W5A8 / W6A8 / W4A8 quants of Ideogram 4.6
@@ -83,7 +83,7 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 
 - Schedule types **Ideogram 4 Default**, **Ideogram 4 Turbo**, **Ideogram 4 Quality** and **Ideogram 4.6**: Ideogram's logit-normal schedules, which follow the picture's size, Hires. fix pass included
 - Every other Schedule type runs on Forge's flow schedule with a shift that follows the same size rule
-- An **ideogram** UI preset with Ideogram 4's defaults; selecting an Ideogram 4.6 checkpoint switches Steps, CFG and Schedule type to its own (and back)
+- An **Ideogram** UI preset (**ideogram** on an older Forge Neo) with Ideogram 4's defaults; selecting an Ideogram 4.6 checkpoint switches Steps, CFG and Schedule type to its own (and back)
 
 ---
 
@@ -105,7 +105,7 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 | ...or its light stand-in (optional) | `ideogram_4_unconditional_lora_r16.safetensors` from [ostris/ideogram_4_unconditional_lora](https://huggingface.co/ostris/ideogram_4_unconditional_lora) | `models/Lora` |
 | Magic Prompt (optional) | `qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors` from Ideogram-4.6-dev-Comfy (`loras`), or `ideogram46_magic_prompt_bf16.safetensors` from the public copy [AI-Joe-git/Ideogram-4.6-dev-ComfyUI-INT8](https://huggingface.co/AI-Joe-git/Ideogram-4.6-dev-ComfyUI-INT8) (no sign-in) | `models/Lora` |
 
-6. Select the diffusion model as the **Checkpoint**, and the text encoder and the autoencoder under **VAE / Text Encoder**, then the **ideogram** UI preset
+6. Select the diffusion model as the **Checkpoint**, and the text encoder and the autoencoder under **VAE / Text Encoder**, then the **Ideogram** UI preset (**ideogram** on an older Forge Neo)
 
 > [!Note]
 > Tested on an NVIDIA A40 (48 GB) with Forge Neo 2.33.1 and the INT8 ConvRot files: Ideogram 4 and 4.6 text-to-image, edits, ImageStitch, Magic Prompt, LoRAs per box, and the float16 path for RTX 20 cards (simulated on the A40). Every feature, with pictures and times, is in the **[Wiki](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki)**.
