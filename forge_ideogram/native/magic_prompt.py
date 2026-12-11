@@ -108,16 +108,11 @@ def chat(system: str, user: str, images: int = 0) -> str:
 
 
 def lora_files() -> list[str]:
-    """.safetensors files whose name says magic_prompt, in the LoRA and text encoder folders."""
-    try:
-        from modules import paths, shared
-    except Exception:  # noqa: BLE001
-        return []
-    models = getattr(paths, "models_path", "models")
-    options = getattr(shared, "cmd_opts", None)
-    folders = [getattr(options, "lora_dir", None) or os.path.join(models, "Lora"),
-               getattr(options, "text_encoder_dir", None) or os.path.join(models, "text_encoder"),
-               os.path.join(models, "loras")]
+    """.safetensors files whose name says magic_prompt, in the LoRA and text encoder folders (the ones --lora-dirs,
+    --text-encoder-dirs, --forge-ref-a1111-home or --forge-ref-comfy-home add included)."""
+    folders = (settings.forge_folders("Lora", "lora_dir", "lora_dirs")
+               + settings.forge_folders("text_encoder", "text_encoder_dir", "text_encoder_dirs")
+               + settings.forge_folders("loras"))
     found = []
     for folder in dict.fromkeys(f for f in folders if f and os.path.isdir(f)):
         for root, _, files in os.walk(folder):

@@ -179,3 +179,24 @@ def test_ideograms_lora_keys_reach_forges_qwen3vl_modules():
     # transformers' names reach the same modules
     assert lora_delta.layer_name("base_model.model.model.language_model.layers.3.mlp.up_proj", M.TE_PREFIXES,
                                  M.TE_RENAMES) == "model.layers.3.mlp.up_proj"
+
+
+def test_lora_found_in_the_folders_forge_adds(tmp_path, monkeypatch):
+    """--forge-ref-a1111-home, --forge-ref-comfy-home and extra_model_paths.yaml add their folders to --lora-dirs and
+    --text-encoder-dirs (lists): the LoRA is found there, as in Forge's own folders (issue #1)."""
+    models, a1111, comfy = tmp_path / "models", tmp_path / "a1111" / "models" / "Lora", tmp_path / "comfy" / "text_encoders"
+    for folder in (models / "Lora", a1111, comfy):
+        folder.mkdir(parents=True)
+    (a1111 / "ideogram46_magic_prompt_bf16.safetensors").write_bytes(b"")
+    (comfy / "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors").write_bytes(b"")
+    (a1111 / "some_style.safetensors").write_bytes(b"")
+    package = types.ModuleType("modules")
+    paths = types.SimpleNamespace(models_path=str(models))
+    shared = types.SimpleNamespace(cmd_opts=types.SimpleNamespace(lora_dir=None, lora_dirs=[str(a1111)],
+                                                                  text_encoder_dirs=[str(comfy)]))
+    package.paths, package.shared = paths, shared
+    monkeypatch.setitem(sys.modules, "modules", package)
+    monkeypatch.setitem(sys.modules, "modules.paths", paths)
+    monkeypatch.setitem(sys.modules, "modules.shared", shared)
+    names = sorted(Path(p).name for p in M.lora_files())
+    assert names == ["ideogram46_magic_prompt_bf16.safetensors", "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors"]

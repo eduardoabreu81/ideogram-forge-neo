@@ -172,18 +172,27 @@ def magic_max_tokens() -> int:
 # --- the unconditional weights: files found in Forge's model folders
 
 
-def _folders() -> list[tuple[str, str]]:
-    """(kind hint, folder) for the checkpoint, diffusion-model and LoRA folders Forge uses."""
+def forge_folders(name: str, single: str | None = None, many: str | None = None) -> list[str]:
+    """A kind of model's folders in Forge: models/<name> (or the folder of the --<single> option), then the ones the
+    --<many> option lists. --forge-ref-a1111-home, --forge-ref-comfy-home and extra_model_paths.yaml add their folders
+    to --lora-dirs, --text-encoder-dirs and --ckpt-dirs. Empty outside Forge."""
     try:
         from modules import paths, shared
     except Exception:  # noqa: BLE001
         return []
-    models = getattr(paths, "models_path", "models")
     options = getattr(shared, "cmd_opts", None)
-    folders = [("model", getattr(options, "ckpt_dir", None) or os.path.join(models, "Stable-diffusion")),
-               ("model", os.path.join(models, "diffusion_models")),
-               ("model", os.path.join(models, "unet")),
-               ("lora", getattr(options, "lora_dir", None) or os.path.join(models, "Lora"))]
+    folders = [(single and getattr(options, single, None)) or os.path.join(getattr(paths, "models_path", "models"), name)]
+    extra = getattr(options, many, None) if many else None
+    if isinstance(extra, (list, tuple)):
+        folders += [str(f) for f in extra if f]
+    return list(dict.fromkeys(str(f) for f in folders if f))
+
+
+def _folders() -> list[tuple[str, str]]:
+    """(kind hint, folder) for the checkpoint, diffusion-model and LoRA folders Forge uses."""
+    folders = [("model", f) for f in forge_folders("Stable-diffusion", "ckpt_dir", "ckpt_dirs")]
+    folders += [("model", f) for f in forge_folders("diffusion_models") + forge_folders("unet")]
+    folders += [("lora", f) for f in forge_folders("Lora", "lora_dir", "lora_dirs")]
     seen, out = set(), []
     for kind, folder in folders:
         if folder and os.path.isdir(folder) and os.path.abspath(folder) not in seen:
