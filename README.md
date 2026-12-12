@@ -8,7 +8,7 @@
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40.0-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-0.2.2-brightgreen)](https://github.com/eduardoabreu81/ideogram-forge-neo)
+[![Version](https://img.shields.io/badge/Version-0.2.3-brightgreen)](https://github.com/eduardoabreu81/ideogram-forge-neo)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-green.svg)](LICENSE)
 
 > **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)**
@@ -44,6 +44,11 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 ---
 
 ## 🆕 What's New
+
+### v0.2.3 - Faster Magic Prompt On Smaller Cards
+
+- **Magic Prompt gives the GPU memory back** - its LoRA (0.84 GB) stayed on the GPU after the first use, so the text encoder's next pass and your generations had that much less room; it now leaves when Magic Prompt finishes ([#1](https://github.com/eduardoabreu81/ideogram-forge-neo/issues/1), thanks to [@Saucermote](https://github.com/Saucermote))
+- **Magic Prompt about twice as fast when the text encoder doesn't fit on the GPU** - while it writes, the text encoder's word table (1.2 GB, read one word at a time) and, in txt2img, its vision part (0.6 GB) wait in RAM, so their room on the GPU holds the parts that work on every word; on an 8 GB card, the part brought over from RAM for every word went from 4.2 GB to 1.2 GB and writing took half the time. Your next generation loads the text encoder as usual
 
 ### v0.2.2 - The Right Magic Prompt LoRA
 
