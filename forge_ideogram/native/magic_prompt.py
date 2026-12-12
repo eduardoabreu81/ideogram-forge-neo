@@ -12,6 +12,7 @@
 # Generation runs Forge's own Qwen3-VL layers with their key/value cache (backend.nn.llm.llama), the final norm and
 # lm_head, sampling with temperature, top-k 20 and top-p 0.8 (the LoRA's settings) on a seeded generator.
 
+import contextlib
 import io
 import json
 import math
@@ -251,7 +252,8 @@ def generate(clip_model, tokenizer, text: str, images=(), max_tokens: int = 2048
         if token == IMAGE_PAD and count < len(images):
             flat[i] = {"type": "image", "data": images[count], "original_type": "image"}
             count += 1
-    device = clip_model.transformer.get_input_embeddings().weight.device
+    embedding = qwen.get_input_embeddings()
+    device = getattr(embedding, "compute_device", None) or embedding.weight.device
     dtype = generation_dtype(device)
     started = time.perf_counter()
     embeds, _, _, embeds_info = clip_model.process_tokens([flat], device)
@@ -339,19 +341,80 @@ def loaded_engine():
     return engine if getattr(engine, "is_ideogram", False) else None
 
 
+class _EmbeddingInRam(torch.nn.Module):
+    """Stands in for the text encoder's embed_tokens while Magic Prompt writes. Forge puts a model's biggest modules on
+    the GPU first, and that table (1.19 GB in bf16) is the biggest, yet writing reads one row of it per token. This
+    module has no parameters, so Forge leaves the table in RAM and gives its room to the layers, which work on every
+    token; the rows are looked up there and sent to the GPU."""
 
-def _ask(engine, system, user, images=(), seed=0):
+    def __init__(self, real, device):
+        super().__init__()
+        object.__setattr__(self, "real", real)  # not a submodule: Forge must not see it
+        self.compute_device = device
+
+    def forward(self, ids):
+        weight = self.real.weight
+        return torch.nn.functional.embedding(ids.to(weight.device), weight).to(ids.device)
+
+
+def _unload(patcher):
+    """The text encoder off the GPU, all of it (Forge's unload_model forgets a model without moving it)."""
     from backend import memory_management
 
-    memory_management.load_model_gpu(engine.forge_objects.clip.patcher)
+    for i, loaded in enumerate(memory_management.current_loaded_models):
+        if loaded.model is patcher:
+            loaded.model_unload()
+            memory_management.current_loaded_models.pop(i)
+            memory_management.soft_empty_cache()
+            return
+
+
+@contextlib.contextmanager
+def writing(engine, pictures: bool):
+    """The text encoder on the GPU as lean as writing allows, with the Magic Prompt LoRA on it, for a with block.
+
+    Forge loads what fits of a model, biggest modules first, and keeps the rest in RAM, bringing it over for every
+    token: on a 12 GB card that is most of the time a caption takes. The embedding table (1.19 GB) and, without
+    pictures, the vision tower (0.59 GB) are left in RAM, so that room holds language layers instead: the text encoder
+    is unloaded, loaded again without them, and unloaded at the end with them put back (the next generation loads it
+    as usual). The LoRA leaves the GPU at the end too."""
+    from backend import memory_management
+
+    patcher = engine.forge_objects.clip.patcher
     text_engine = engine.text_engine_ideogram
-    with lora().applied(text_engine.text_encoder.transformer) as applied:
-        if len(applied.handles) < MIN_LANGUAGE_LAYERS:
-            # the LoRA's layers are Qwen3-VL's, and this text encoder has few of them: not Ideogram's Qwen3-VL 8B
-            print(f"[Ideogram] Magic Prompt: the text encoder has only {len(applied.handles)} of the LoRA's layers; "
-                  "is it Ideogram's Qwen3-VL 8B (qwen3vl_8b_...)?")
-        reply = generate(text_engine.text_encoder, text_engine.tokenizer, chat(system, user, len(images)), images,
-                         settings.magic_max_tokens(), settings.magic_temperature(), seed)
+    qwen = text_engine.text_encoder.transformer
+    llama = qwen.model
+    embedding, visual = llama.embed_tokens, getattr(qwen, "visual", None)
+    weight = getattr(embedding, "weight", None)
+    # a LoRA Forge merges into the table or the vision tower (from the prompt) needs them where Forge put them, and a
+    # quantized table needs Forge's own lookup
+    lean = (not any(".embed_tokens." in key or ".visual." in key for key in getattr(patcher, "patches", {}))
+            and isinstance(weight, torch.Tensor) and "Quantized" not in type(weight).__name__
+            and weight.dtype in (torch.bfloat16, torch.float16, torch.float32))
+    try:
+        if lean:
+            _unload(patcher)
+            llama.embed_tokens = _EmbeddingInRam(embedding, patcher.load_device)
+            if visual is not None and not pictures:
+                qwen.visual = torch.nn.Module()
+        memory_management.load_model_gpu(patcher)
+        with lora().applied(qwen, release=True) as applied:
+            if len(applied.handles) < MIN_LANGUAGE_LAYERS:
+                # the LoRA's layers are Qwen3-VL's, and this text encoder has few of them: not Ideogram's Qwen3-VL 8B
+                print(f"[Ideogram] Magic Prompt: the text encoder has only {len(applied.handles)} of the LoRA's "
+                      "layers; is it Ideogram's Qwen3-VL 8B (qwen3vl_8b_...)?")
+            yield text_engine
+    finally:
+        if lean:
+            _unload(patcher)
+            llama.embed_tokens = embedding
+            if visual is not None:
+                qwen.visual = visual
+
+
+def _ask(text_engine, system, user, images=(), seed=0):
+    reply = generate(text_engine.text_encoder, text_engine.tokenizer, chat(system, user, len(images)), images,
+                     settings.magic_max_tokens(), settings.magic_temperature(), seed)
     data = first_json(reply)
     if data is None:
         raise ValueError(f"Magic Prompt wrote no JSON (try another seed): {reply[:300]}")
@@ -361,9 +424,10 @@ def _ask(engine, system, user, images=(), seed=0):
 def text_to_image(engine, prompt: str, width: int | None = None, height: int | None = None, seed: int = 0) -> str:
     """A JSON caption for a plain prompt; width and height give the aspect ratio (else the model picks)."""
     ratio = "auto" if not width or not height else aspect_ratio(width, height)
-    brief = _ask(engine, T2I_BRIEF, f"Aspect ratio: {ratio}\nPrompt: {prompt}", seed=seed)
-    brief = brief.get("prompt", json.dumps(brief, ensure_ascii=False)) if isinstance(brief, dict) else str(brief)
-    data = _ask(engine, T2I_CAPTION, f"Aspect ratio: {ratio}\nPrompt: {brief}", seed=seed)
+    with writing(engine, pictures=False) as text_engine:
+        brief = _ask(text_engine, T2I_BRIEF, f"Aspect ratio: {ratio}\nPrompt: {prompt}", seed=seed)
+        brief = brief.get("prompt", json.dumps(brief, ensure_ascii=False)) if isinstance(brief, dict) else str(brief)
+        data = _ask(text_engine, T2I_CAPTION, f"Aspect ratio: {ratio}\nPrompt: {brief}", seed=seed)
     data.pop("aspect_ratio", None)
     composition = data.get("compositional_deconstruction", {})
     if isinstance(composition.get("elements"), list):
@@ -375,8 +439,9 @@ def text_to_image(engine, prompt: str, width: int | None = None, height: int | N
 def edit(engine, prompt: str, pictures, seed: int = 0) -> str:
     """An instruction caption for an edit of pictures[0] (PIL), the others references."""
     ratios = "\n".join(f"  image {i}: {aspect_ratio(*p.size)}" for i, p in enumerate(pictures, start=1))
-    data = _ask(engine, EDIT, f"REFERENCE IMAGE ASPECT RATIOS:\n{ratios}\n\nUSER PROMPT:\n{prompt}",
-                [training_reference(p) for p in pictures], seed)
+    with writing(engine, pictures=True) as text_engine:
+        data = _ask(text_engine, EDIT, f"REFERENCE IMAGE ASPECT RATIOS:\n{ratios}\n\nUSER PROMPT:\n{prompt}",
+                    [training_reference(p) for p in pictures], seed)
     instruction = data.get("instruction_caption", data)
     out = {"instruction_caption": {k: ([{e: entry[e] for e in ("type", "desc") if e in entry}
                                         for entry in instruction[k] if isinstance(entry, dict)]

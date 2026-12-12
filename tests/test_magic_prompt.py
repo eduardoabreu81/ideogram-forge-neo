@@ -1,6 +1,7 @@
 """Magic Prompt's generation loop on a tiny causal model with Forge's key/value cache semantics: greedy decoding with
 the cache equals decoding by recomputing the whole sequence, and the prompts are the LoRA's."""
 
+import contextlib
 import sys
 import types
 from pathlib import Path
@@ -179,6 +180,113 @@ def test_ideograms_lora_keys_reach_forges_qwen3vl_modules():
     # transformers' names reach the same modules
     assert lora_delta.layer_name("base_model.model.model.language_model.layers.3.mlp.up_proj", M.TE_PREFIXES,
                                  M.TE_RENAMES) == "model.layers.3.mlp.up_proj"
+
+
+def _writing_setup(monkeypatch):
+    """A fake Forge (memory_management) and Ideogram engine for magic_prompt.writing: records what Forge would see of
+    the text encoder when it loads it, and the unloads."""
+    seen, events = [], []
+
+    class Loaded:
+        def __init__(self, model):
+            self.model = model
+
+        def model_unload(self):
+            events.append("unload")
+
+    mm = types.ModuleType("backend.memory_management")
+    mm.current_loaded_models = []
+    mm.soft_empty_cache = lambda: None
+
+    def load_model_gpu(patcher):
+        seen.append({name for name, _ in patcher.model.named_parameters()})
+        mm.current_loaded_models.insert(0, Loaded(patcher))
+        events.append("load")
+
+    mm.load_model_gpu = load_model_gpu
+    backend = types.ModuleType("backend")
+    backend.memory_management = mm
+    monkeypatch.setitem(sys.modules, "backend", backend)
+    monkeypatch.setitem(sys.modules, "backend.memory_management", mm)
+
+    qwen = torch.nn.Module()
+    qwen.model = torch.nn.Module()
+    qwen.model.embed_tokens = torch.nn.Embedding(10, 4)
+    qwen.model.layer = torch.nn.Linear(4, 4)
+    qwen.visual = torch.nn.Linear(4, 4)
+    qwen.get_input_embeddings = lambda: qwen.model.embed_tokens
+    patcher = types.SimpleNamespace(model=qwen, patches={}, load_device=torch.device("cpu"))
+    text_engine = types.SimpleNamespace(text_encoder=types.SimpleNamespace(transformer=qwen), tokenizer=None)
+    engine = types.SimpleNamespace(forge_objects=types.SimpleNamespace(clip=types.SimpleNamespace(patcher=patcher)),
+                                   text_engine_ideogram=text_engine)
+
+    class Delta:
+        @contextlib.contextmanager
+        def applied(self, module, release=False):
+            events.append(("lora", release))
+            yield types.SimpleNamespace(handles=[None] * M.MIN_LANGUAGE_LAYERS)
+
+    monkeypatch.setattr(M, "lora", lambda path=None: Delta())
+    return engine, qwen, patcher, seen, events
+
+
+def test_writing_leaves_the_table_and_the_vision_tower_in_ram(monkeypatch):
+    """Forge puts the biggest modules on the GPU first: the 1.19 GB embedding table, read one row per token, and the
+    vision tower without pictures, are hidden from it while Magic Prompt writes, so their room goes to the layers;
+    everything is put back, off the GPU, when the block ends (issue #1)."""
+    engine, qwen, patcher, seen, events = _writing_setup(monkeypatch)
+    embedding, visual = qwen.model.embed_tokens, qwen.visual
+    mm = sys.modules["backend.memory_management"]
+    mm.current_loaded_models.append(types.SimpleNamespace(model=patcher, model_unload=lambda: events.append("unload")))
+    with M.writing(engine, pictures=False) as text_engine:
+        assert text_engine is engine.text_engine_ideogram
+        assert seen[-1] == {"model.layer.weight", "model.layer.bias"}
+        ids = torch.tensor([[3, 7]])
+        assert torch.equal(qwen.get_input_embeddings()(ids), embedding(ids))
+        assert qwen.get_input_embeddings().compute_device == torch.device("cpu")
+    assert events == ["unload", "load", ("lora", True), "unload"]
+    assert qwen.model.embed_tokens is embedding and qwen.visual is visual
+    assert not mm.current_loaded_models
+
+    # with pictures the vision tower is needed; an error still puts everything back
+    try:
+        with M.writing(engine, pictures=True):
+            assert seen[-1] == {"model.layer.weight", "model.layer.bias", "visual.weight", "visual.bias"}
+            raise ValueError("no JSON")
+    except ValueError:
+        pass
+    assert qwen.model.embed_tokens is embedding and qwen.visual is visual
+
+
+def test_writing_keeps_a_patched_table_where_forge_puts_it(monkeypatch):
+    """A LoRA Forge merges into the table or the vision tower (from the prompt): nothing is hidden or unloaded."""
+    engine, _, patcher, seen, events = _writing_setup(monkeypatch)
+    patcher.patches = {"transformer.model.embed_tokens.weight": []}
+    with M.writing(engine, pictures=False):
+        assert "model.embed_tokens.weight" in seen[-1] and "visual.weight" in seen[-1]
+    assert events == ["load", ("lora", True)]
+
+
+def test_magic_prompt_lora_leaves_the_gpu_when_done():
+    """Magic Prompt's LoRA (0.84 GB) left on the GPU after a run took that VRAM from the text encoder's next load and
+    from the models (issue #1: 1 GB less usable on the second text-to-image turn); the unconditional LoRA, applied at
+    every step, keeps its copies."""
+    from forge_ideogram.native import lora_delta
+
+    module = torch.nn.Module()
+    module.proj = torch.nn.Linear(4, 4)
+    delta = lora_delta.LoraDelta({"proj.lora_A.weight": torch.ones(2, 4), "proj.lora_B.weight": torch.ones(4, 2)},
+                                 1.0, (), ())
+    x = torch.ones(1, 4)
+    plain = module.proj(x)
+    with delta.applied(module, release=True):
+        assert not torch.equal(module.proj(x), plain)
+        assert delta._device_cache
+    assert not delta._device_cache
+    assert torch.equal(module.proj(x), plain)
+    with delta.applied(module):
+        module.proj(x)
+    assert delta._device_cache
 
 
 def test_lora_found_in_the_folders_forge_adds(tmp_path, monkeypatch):

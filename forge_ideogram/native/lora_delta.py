@@ -116,7 +116,14 @@ class LoraDelta:
 
         return add
 
-    def applied(self, dit):
+    def release(self):
+        """Drops the copies on the GPU; the next use makes them again."""
+        self._device_cache.clear()
+
+    def applied(self, dit, release: bool = False):
+        """The hooks for a with block. release: drop the GPU copies when it ends (Magic Prompt runs once in a while, and
+        its 0.84 GB LoRA kept on the GPU is VRAM Forge no longer has for the models); the unconditional LoRA, applied
+        at every step, keeps them."""
         delta = self
 
         class _Applied:
@@ -127,6 +134,8 @@ class LoraDelta:
             def __exit__(self, *exc):
                 for handle in self.handles:
                     handle.remove()
+                if release:
+                    delta.release()
                 return False
 
         return _Applied()
