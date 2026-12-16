@@ -7,11 +7,12 @@
 <div align="center">
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
-[![Gradio](https://img.shields.io/badge/Gradio-4.40.0-orange)](https://gradio.app/)
+[![reForge](https://img.shields.io/badge/reForge-Gradio_6-blue)](https://github.com/Panchovix/stable-diffusion-webui-reForge)
+[![Gradio](https://img.shields.io/badge/Gradio-4.40_%7C_6-orange)](https://gradio.app/)
 [![Version](https://img.shields.io/badge/Version-0.2.3-brightgreen)](https://github.com/eduardoabreu81/ideogram-forge-neo)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-green.svg)](LICENSE)
 
-> **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)**
+> **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo) and [reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)**
 
 </div>
 
@@ -23,7 +24,7 @@ Generate with **[Ideogram 4](https://github.com/ideogram-oss/ideogram4)** and ed
 This is an unofficial community project, not affiliated with, sponsored by or endorsed by Ideogram.
 
 > [!Important]
-> This extension requires an up-to-date **Forge Neo** (the `neo` branch). On another version it stays disabled and tells you so in the console - Forge Neo itself keeps working as usual. With another Ideogram extension installed it also steps aside: install one or the other.
+> This extension requires an up-to-date **Forge Neo** (the `neo` branch) or **reForge**. On another version it stays disabled and tells you so in the console - the WebUI itself keeps working as usual. On reForge it adds what reForge's own Ideogram lacks: see [reForge](#-reforge). With another Ideogram extension installed it also steps aside: install one or the other.
 
 ---
 
@@ -31,6 +32,7 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 
 - [What's New](#-whats-new)
 - [Features](#-features)
+- [reForge](#-reforge)
 - [Installation](#-installation)
 - [Recommended Settings](#%EF%B8%8F-recommended-settings)
 - [Ideogram 4's Guidance](#-ideogram-4s-guidance)
@@ -76,12 +78,36 @@ Full version history: [Changelog](https://github.com/eduardoabreu81/ideogram-for
 
 ---
 
+## 🔁 reForge
+
+The extension also runs on **[reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)** (Panchovix, Gradio 6), which loads Ideogram 4 and 4.6 itself on ComfyUI's code. There the extension adds only what reForge lacks, without changing any reForge file.
+
+**Ideogram 4**
+
+- **[Ideogram's guidance](#-ideogram-4s-guidance)** - the unconditional model, or ostris' LoRA, and the polish steps. reForge alone runs the negative prompt
+- **[Its schedules](#%EF%B8%8F-ideograms-schedules-and-presets)**, which follow the picture's size, and Ideogram's 20 steps and CFG 7 under **Family defaults**
+- **Ideogram's own latent statistics**, for clean pictures with the right colours
+- **[Magic Prompt](#-magic-prompt)** - reForge's **Prompt enhancer** button, which it offers for Ideogram 4.6 only. Set **Max tokens** to 2048: a caption is often longer than the 512 it starts with
+
+**Ideogram 4 and 4.6**
+
+- **[JSON captions](#-json-captions)** with `#` colours - reForge always reads `#` as the start of a prompt comment, which cuts the caption there. The extension gives the model the caption as you wrote it, checked and in Ideogram's order
+- **[LoRAs per box](#-loras-per-box)**, and LoRAs made with diffusers or ai-toolkit (`transformer.` names)
+- **[Edits with any seed](#%EF%B8%8F-editing-with-ideogram-46)**. reForge edits with Ideogram 4.6 itself: put the pictures in its **Reference images** field
+
+<p align="center"><img src=".github/images/reforge.jpg" alt="Five pictures from reForge: a burger poster that came out gray with the words Image blocked; the same poster with its BOOM BURGER title and red background; a photo of a woman in a black top; a detailed pirate bakery poster; and a toucan beside a sloth made of colourful yarn" width="900"></p>
+<p align="center"><sub>reForge, Ideogram 4 INT8, 20 steps, CFG 7. From the left: a JSON caption with <code>#</code> colours without the extension and with it; "poster for a pirate themed bakery called CAPTAIN CRUMB" as it is and after Magic Prompt; a yarn-art LoRA kept in the sloth's box</sub></p>
+
+The options are under **Settings → Ideogram**. Pick `flux2-vae.safetensors` under **SD VAE**.
+
+---
+
 ## 📦 Installation
 
-1. Open Forge Neo WebUI
+1. Open Forge Neo or reForge
 2. Go to **Extensions** → **Install from URL**
 3. Paste: `https://github.com/eduardoabreu81/ideogram-forge-neo`
-4. Click **Install** and restart the WebUI; the console says `[Ideogram] native backend 0.1.0 enabled`
+4. Click **Install** and restart the WebUI; the console says `[Ideogram] native backend ... enabled` (`[Ideogram] reForge: ...` on reForge)
 5. Download the models (Ideogram's repositories are gated: accept the license on the model page first)
 
 | What | File | Folder |
@@ -94,7 +120,7 @@ Full version history: [Changelog](https://github.com/eduardoabreu81/ideogram-for
 | ...or its light stand-in (optional) | `ideogram_4_unconditional_lora_r16.safetensors` from [ostris/ideogram_4_unconditional_lora](https://huggingface.co/ostris/ideogram_4_unconditional_lora) | `models/Lora` |
 | Magic Prompt (optional) | `qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors` from Ideogram-4.6-dev-Comfy (`loras`), or `ideogram46_magic_prompt_bf16.safetensors` from the public copy [AI-Joe-git/Ideogram-4.6-dev-ComfyUI-INT8](https://huggingface.co/AI-Joe-git/Ideogram-4.6-dev-ComfyUI-INT8) (no sign-in) | `models/Lora` |
 
-6. Select the diffusion model as the **Checkpoint**, and the text encoder and the autoencoder under **VAE / Text Encoder**, then the **Ideogram** UI preset (**ideogram** on an older Forge Neo)
+6. Select the diffusion model as the **Checkpoint**, and the text encoder and the autoencoder under **VAE / Text Encoder**, then the **Ideogram** UI preset (**ideogram** on an older Forge Neo). On reForge, pick the checkpoint and the **SD VAE**, with **Text Encoder** on **Automatic**
 
 > [!Note]
 > Tested on an NVIDIA A40 (48 GB) with Forge Neo 2.33.1 and the INT8 ConvRot files: Ideogram 4 and 4.6 text-to-image, edits, ImageStitch, Magic Prompt, LoRAs per box, and the float16 path for RTX 20 cards (simulated on the A40). Every feature, with pictures and times, is in the **[Wiki](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki)**.
@@ -113,6 +139,7 @@ Full version history: [Changelog](https://github.com/eduardoabreu81/ideogram-for
 - Sizes from 256 to 2048 per side for Ideogram 4 and up to 4096 x 4096 pixels for Ideogram 4.6, multiples of 16, aspect ratios up to 6:1
 - Ideogram 4.6 runs without guidance and needs no negative prompt
 - Prompt emphasis such as `(word:1.2)` is not applied
+- Ideogram 4 wants a JSON caption, which [Magic Prompt](#-magic-prompt) writes from a short prompt. From plain text it sometimes adds meaningless lettering, or a grey "Image blocked by safety filter" picture, most often with people: use Ideogram 4.6 for those
 
 ---
 
@@ -143,6 +170,11 @@ Ideogram 4.6 dev edits a picture, or combines several, as the prompt says.
 <p align="center"><sub>One instruction per edit; everything the instruction does not name stays - <a href="https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Editing">Editing</a></sub></p>
 
 - **Edit one picture**: put it in **img2img**, set **Denoising strength** to 1 and describe the change (and what to keep). The edit is made at the picture's own size on the model's 32-pixel grid, as Ideogram's pipeline makes it, and brought back to the picture's size
+- **Any seed works**, also the one that made the picture. With the same seed and size, an edit used to start from the very noise its picture grew from, and the model ignored the instruction, whole or in part. The extension now shuffles the starting noise of every edit; the same seed and pictures still give the same edit
+
+<p align="center"><img src=".github/images/edit-same-seed.jpg" alt="A couple running in a rainy street at night; the edit to snow before, unchanged; and the edit now, with snow on the street" width="900"></p>
+<p align="center"><sub>"Turn the rainy night into a snowy winter morning...", with the seed that made the picture: the picture, the edit before version 0.3.0, and the edit now</sub></p>
+
 - **Go on editing**: send the result back to img2img and describe the next change; Snapback keeps the untouched pixels from drifting
 - **Combine pictures**: enable **ImageStitch** and add them; the prompt calls them "image 1", "image 2", in order (the img2img picture first). Each keeps its own size on the grid, up to 4096 x 4096 pixels, and all together take at most 20480 tokens (one per 32 x 32 pixels)
 - **Snapback**, which Ideogram's pipeline runs after every edit: what the edit changed is blended in over a feathered edge, matched in shade, and every other pixel comes back from the original. Turn it off for an edit that restyles the whole picture. With the stand-alone [Snapback](https://github.com/aoleg/sd-forge-neo-Snapback) extension installed, it does the work and this extension answers its questions
