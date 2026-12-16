@@ -9,7 +9,7 @@
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![reForge](https://img.shields.io/badge/reForge-Gradio_6-blue)](https://github.com/Panchovix/stable-diffusion-webui-reForge)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40_%7C_6-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-0.2.3-brightgreen)](https://github.com/eduardoabreu81/ideogram-forge-neo)
+[![Version](https://img.shields.io/badge/Version-0.3.0-brightgreen)](https://github.com/eduardoabreu81/ideogram-forge-neo)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-green.svg)](LICENSE)
 
 > **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo) and [reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)**
@@ -47,10 +47,12 @@ This is an unofficial community project, not affiliated with, sponsored by or en
 
 ## 🆕 What's New
 
-### v0.2.3 - Faster Magic Prompt On Smaller Cards
+### v0.3.0 - reForge, And Edits With Any Seed
 
-- **Magic Prompt gives the GPU memory back** - its LoRA (0.84 GB) stayed on the GPU after the first use, so the text encoder's next pass and your generations had that much less room; it now leaves when Magic Prompt finishes ([#1](https://github.com/eduardoabreu81/ideogram-forge-neo/issues/1), thanks to [@Saucermote](https://github.com/Saucermote))
-- **Magic Prompt about twice as fast when the text encoder doesn't fit on the GPU** - while it writes, the text encoder's word table (1.2 GB, read one word at a time) and, in txt2img, its vision part (0.6 GB) wait in RAM, so their room on the GPU holds the parts that work on every word; on an 8 GB card, the part brought over from RAM for every word went from 4.2 GB to 1.2 GB and writing took half the time. Your next generation loads the text encoder as usual
+- **Runs on reForge** - on [reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge) (Panchovix, Gradio 6) the extension adds what its own Ideogram lacks. For Ideogram 4: Ideogram's guidance, schedules, latent statistics and Magic Prompt. For Ideogram 4 and 4.6: JSON captions with `#` colours, which reForge cuts as prompt comments, and LoRAs per box
+- **Edits no longer ignored** - with Ideogram 4.6, editing a picture with the seed and size that made it changed little or nothing. Any seed works now, on both. Edits with the same seed and settings as before come out different; text-to-image pictures stay the same
+- **Finds models in linked folders** - Ideogram 4's unconditional model and the Magic Prompt LoRA were missed when their folder was a link to another place, so the negative prompt ran instead and colours came out too strong
+- **Schedules follow the picture's size again** - since Forge Neo's update of December 13, 2026, the Ideogram schedules ran as for 1024x1024 at every size
 
 Full version history: [Changelog](https://github.com/eduardoabreu81/ideogram-forge-neo/wiki/Changelog) on the wiki.
 
