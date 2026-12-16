@@ -352,3 +352,24 @@ def test_caption_cut_by_prompt_comments_is_taken_as_written():
     # anything else done to the prompt (a wildcard) is left as it came, and plain prompts are never touched
     assert caption.recover_from_comments(written, cut + " extra") == cut + " extra"
     assert caption.recover_from_comments("a cat # note", "a cat") == "a cat"
+
+
+def test_the_unconditional_model_is_found_behind_a_linked_folder(tmp_path, monkeypatch):
+    # model folders are often links to another drive; Forge follows them when it lists checkpoints
+    import os
+
+    from forge_ideogram.native import settings
+
+    real, models = tmp_path / "drive", tmp_path / "Stable-diffusion"
+    real.mkdir()
+    models.mkdir()
+    (real / "ideogram4_unconditional_int8_convrot.safetensors").write_bytes(b"")
+    try:
+        os.symlink(real, models / "linked", target_is_directory=True)
+    except OSError:
+        pytest.skip("this system does not let the test make a link")
+    monkeypatch.setattr(settings, "_folders", lambda: [("model", str(models))])
+    monkeypatch.setitem(settings._files_cache, "time", -1e9)
+    found = [os.path.basename(path) for _, path in settings.unconditional_files()]
+    monkeypatch.setitem(settings._files_cache, "time", -1e9)
+    assert found == ["ideogram4_unconditional_int8_convrot.safetensors"]

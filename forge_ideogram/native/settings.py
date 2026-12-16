@@ -54,7 +54,7 @@ OPTIONS = {
     "ideogram_snapback_shade": (True, "[Ideogram 4.6] Snapback shade match",
                                 "shift the edit's colours to the original's just outside the changed areas"),
     "ideogram_regional_lora": (True, "[Ideogram] Regional LoRA",
-                               "a <lora:...> tag inside an element of a JSON caption acts only inside that element's "
+                               "a &lt;lora:...&gt; tag inside an element of a JSON caption acts only inside that element's "
                                "box (and on its own words) ; a tag anywhere else stays global"),
     "ideogram_caption_check": (True, "[Ideogram] Check JSON captions",
                                "a JSON prompt is checked against Ideogram's caption schema and its keys put in the "
@@ -212,7 +212,7 @@ def unconditional_files() -> list[tuple[str, str]]:
         return list(_files_cache["files"])
     found = []
     for kind, folder in _folders():
-        for root, _, files in os.walk(folder):
+        for root, _, files in os.walk(folder, followlinks=True):  # as Forge lists them
             for name in files:
                 if name.lower().endswith((".safetensors", ".gguf")) and "uncond" in name.lower():
                     found.append((kind, os.path.join(root, name)))

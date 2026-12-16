@@ -117,7 +117,7 @@ def lora_files() -> list[str]:
                + settings.forge_folders("loras"))
     found = []
     for folder in dict.fromkeys(f for f in folders if f and os.path.isdir(f)):
-        for root, _, files in os.walk(folder):
+        for root, _, files in os.walk(folder, followlinks=True):  # as Forge lists them
             found += [os.path.join(root, n) for n in files
                       if n.lower().endswith(".safetensors") and "magic" in n.lower() and "prompt" in n.lower()]
     return sorted(found)
