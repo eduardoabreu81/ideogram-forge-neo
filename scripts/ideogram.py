@@ -97,6 +97,13 @@ if ENABLED:
             except Exception:  # noqa: BLE001 - the LoRAs stay global
                 print("[Ideogram] regional LoRA failed; the LoRAs stay global:")
                 traceback.print_exc()
+            from forge_ideogram.native import edit_noise, references
+
+            # an edit with the seed that made its picture (edit_noise.py)
+            noise, key = kwargs.get("noise"), edit_noise.pictures_key(references.current(), 64.0)
+            if key and noise is not None and getattr(p.sd_model, "ideogram_references", False):
+                changed = getattr(p, "modified_noise", None)
+                p.modified_noise = edit_noise.shuffle(noise if changed is None else changed, key)
 
         def postprocess_batch(self, p, *args, **kwargs):
             self._release()
