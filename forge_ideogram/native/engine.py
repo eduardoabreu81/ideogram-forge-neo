@@ -29,6 +29,8 @@ ALIVE: list = []
 
 class IdeogramEngine(ForgeDiffusionEngine):
     matched_guesses = [Ideogram]
+    # the (width, height) of the sampling pass about to run, until set_shift takes it (pass_size.py)
+    ideogram_pass_size = None
 
     def __init__(self, estimated_config, huggingface_components):
         super().__init__(estimated_config, huggingface_components)
@@ -103,10 +105,14 @@ class IdeogramEngine(ForgeDiffusionEngine):
     def decode_first_stage(self, x: torch.Tensor):
         return super().decode_first_stage(latent_norm.to_autoencoder(x, self.forge_objects.vae.first_stage_model))
 
-    def set_shift(self, shift: float = None, width: int = 1024, height: int = 1024, *args, **kwargs):
-        # Forge calls this before every sampling pass (Hires fix too) with its size. There is no Shift slider: the
-        # Ideogram schedule types read the size themselves, and every other one runs on the predictor's shift, set to
-        # the same mean as the model's own preset
+    def set_shift(self, shift: float = None, width: int = None, height: int = None, *args, **kwargs):
+        # Forge calls this before every sampling pass (Hires fix too); until 2026-12-13 with the pass's size, since then
+        # without it, and pass_size.py has left it here. There is no Shift slider: the Ideogram schedule types read the
+        # size themselves, and every other one runs on the predictor's shift, set to the same mean as the model's own
+        # preset
+        handed, self.ideogram_pass_size = self.ideogram_pass_size, None
+        if not (width and height):
+            width, height = handed or (1024, 1024)
         schedule.set_size(width, height)
         _, _, mu, _, alpha, *_ = schedule.IDEOGRAM46 if self.ideogram_references else schedule.DEFAULT
         shift = schedule.shift_of(width, height, mu, alpha)

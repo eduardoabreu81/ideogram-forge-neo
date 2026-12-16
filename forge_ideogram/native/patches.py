@@ -179,6 +179,14 @@ def _optional(what: str, register) -> None:
         logger.warning(f"[Ideogram] could not add {what}: {e}")
 
 
+def _hook_pass_size() -> None:
+    from modules import processing
+
+    from . import pass_size
+
+    pass_size.hook(processing)
+
+
 def apply() -> None:
     if _applied[0]:
         return
@@ -189,6 +197,7 @@ def apply() -> None:
         loader.possible_models = (*loader.possible_models, IdeogramEngine)
     _hook_components()
     _hook_cond_concat()
+    _hook_pass_size()
 
     from . import lora, presets, schedule, settings
 

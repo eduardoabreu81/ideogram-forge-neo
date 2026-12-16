@@ -122,3 +122,54 @@ def test_returns_the_shift_applied_with_use_shift(engine):
     model.use_shift = True
     assert model.set_shift(3.0, 1344, 768) == pytest.approx(shift_of(True, 1344, 768))
     assert model.set_shift(shift=3.0, width=2048, height=2048) == model.forge_objects.unet.model.predictor.shift
+
+
+def processing():
+    """Forge's modules.processing since 2026-12-13 (8ab99171), as far as set_shift goes: no size passed."""
+
+    class Processing:
+        def __init__(self, sd_model, **values):
+            self.sd_model, self.passes = sd_model, []
+            self.__dict__.update(values)
+
+        def shifted(self):
+            self.sd_model.set_shift(shift=3.0)
+            self.passes.append((tuple(schedule._size), self.sd_model.forge_objects.unet.model.predictor.shift))
+
+    class Txt2Img(Processing):
+        enable_hr = False
+
+        def sample(self):
+            self.shifted()
+            return self.sample_hr_pass() if self.enable_hr else "first"
+
+        def sample_hr_pass(self):
+            self.shifted()
+            return "hires"
+
+    class Img2Img(Processing):
+        def sample(self):
+            self.shifted()
+            return "img2img"
+
+    return types.SimpleNamespace(StableDiffusionProcessingTxt2Img=Txt2Img, StableDiffusionProcessingImg2Img=Img2Img)
+
+
+@pytest.mark.parametrize("references", [False, True])
+def test_every_pass_gets_its_own_size_without_forge_passing_it(engine, references):
+    from forge_ideogram.native import pass_size
+
+    model = engine(references)
+    model.is_ideogram = True
+    forge = processing()
+    pass_size.hook(forge)
+    job = forge.StableDiffusionProcessingTxt2Img(model, width=1344, height=768, enable_hr=True, hr_upscale_to_x=2048, hr_upscale_to_y=1168)
+    # a nested generation (Visage's refine, ADetailer) between two batches of the same job
+    nested = forge.StableDiffusionProcessingImg2Img(model, width=512, height=512)
+    assert (job.sample(), nested.sample(), job.sample()) == ("hires", "img2img", "hires")
+    expected = [((w, h), pytest.approx(shift_of(references, w, h))) for w, h in ((1344, 768), (2048, 1168))]
+    assert job.passes == expected * 2
+    assert nested.passes == [((512, 512), pytest.approx(shift_of(references, 512, 512)))]
+    # a size is used once: nothing is left for a later call without one
+    model.set_shift(3.0)
+    assert schedule._size == [1024, 1024]
