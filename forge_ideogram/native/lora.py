@@ -43,13 +43,13 @@ def _is_ideogram(model) -> bool:
     return isinstance(getattr(model, "diffusion_model", None), IdeogramDiT)
 
 
-def _wrap(original):
+def _wrap(original, is_ideogram=_is_ideogram):
     if getattr(original, "_ideogram", False):
         return original
 
     def model_lora_keys_unet(model, key_map=None):
         key_map = original(model, {} if key_map is None else key_map)
-        if _is_ideogram(model):
+        if is_ideogram(model):
             for alias, to in lora_keys(model.state_dict()).items():
                 key_map.setdefault(alias, to)
         return key_map

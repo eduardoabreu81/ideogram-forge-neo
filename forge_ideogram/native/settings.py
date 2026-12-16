@@ -243,13 +243,14 @@ def unconditional_path() -> str | None:
     return next((path for path in files if os.path.basename(path) == choice), None)
 
 
-def register() -> None:
+def register(names=None) -> None:
+    """Adds the options, or only those named (reForge has fewer)."""
     import gradio as gr
     from modules import shared
     from modules.options import OptionInfo
 
     for option, (default, label, info) in OPTIONS.items():
-        if option in shared.opts.data_labels:
+        if option in shared.opts.data_labels or (names is not None and option not in names):
             continue
         if option == "ideogram_unconditional":
             entry = OptionInfo(default, label, gr.Dropdown, lambda: {"choices": _choices()}, section=SECTION)

@@ -1,6 +1,6 @@
-# Ideogram for Forge Neo
-# Entry point: Forge Neo imports every scripts/*.py at startup, before the UI and before any model loads, which is when
-# the model gets registered in the checkpoint list. Any failure leaves Forge Neo unchanged and says so in the console.
+# Ideogram for Forge Neo and reForge
+# Entry point: the WebUI imports every scripts/*.py at startup, before the UI and before any model loads, which is when
+# the model gets registered in the checkpoint list. Any failure leaves the WebUI unchanged and says so in the console.
 
 import sys
 import traceback
@@ -8,24 +8,59 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-ENABLED = False
+ENABLED = False  # Forge Neo: the extension's own Ideogram engine
+REFORGE = False  # reForge (Panchovix): reForge's own Ideogram, with what it lacks (forge_ideogram/reforge.py)
 
 try:
-    from forge_ideogram.native import compat
+    from forge_ideogram import reforge
 
-    _problems = compat.check()
-    if _problems:
-        compat.report(_problems)
-    elif (_other := compat.other_backend()) is not None:
-        compat.report_other(_other)
+    if reforge.available():
+        _problems = reforge.check()
+        if _problems:
+            reforge.report(_problems)
+        else:
+            reforge.apply()
+            REFORGE = True
     else:
-        from forge_ideogram.native import patches
+        from forge_ideogram.native import compat
 
-        patches.apply()
-        ENABLED = True
+        _problems = compat.check()
+        if _problems:
+            compat.report(_problems)
+        elif (_other := compat.other_backend()) is not None:
+            compat.report_other(_other)
+        else:
+            from forge_ideogram.native import patches
+
+            patches.apply()
+            ENABLED = True
 except Exception:
-    print("[Ideogram] failed to enable, Forge Neo is unchanged:")
+    print("[Ideogram] failed to enable, the WebUI is unchanged:")
     traceback.print_exc()
+
+if REFORGE:
+    from modules import scripts
+
+    class IdeogramReforge(scripts.Script):
+        """reForge, no UI: the captions before they are encoded, and Ideogram 4's guidance before the sampling."""
+
+        def title(self):
+            return reforge.SCRIPT_TITLE
+
+        def show(self, is_img2img):
+            return scripts.AlwaysVisible
+
+        def ui(self, is_img2img):
+            return []
+
+        def process_batch(self, p, *args, **kwargs):
+            reforge.repair_prompts(p)
+
+        def process_before_every_sampling(self, p, *args, **kwargs):
+            reforge.before_sampling(p)
+
+        def postprocess(self, p, processed, *args):
+            reforge.finish()
 
 if ENABLED:
     from modules import script_callbacks, scripts

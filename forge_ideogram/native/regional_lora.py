@@ -146,8 +146,25 @@ def _key_map(unet_model) -> dict:
     networks = sys.modules.get("networks")
     keys = getattr(networks, "model_lora_keys_unet", None)
     if keys is None:
-        from backend.patcher.lora import model_lora_keys_unet as keys
+        try:
+            from backend.patcher.lora import model_lora_keys_unet as keys
+        except ImportError:  # reForge
+            from comfy.lora import model_lora_keys_unet
+
+            return model_lora_keys_unet(unet_model, {})
     return keys(unet_model)
+
+
+def _read(filename: str, unet_model) -> dict:
+    """The file's layers as the WebUI reads them: model key -> its adapter, whose weights are the matrices."""
+    try:
+        from backend.patcher.lora import load_lora
+        from backend.utils import load_torch_file
+    except ImportError:  # reForge
+        from comfy.lora import load_lora
+        from comfy.utils import load_torch_file
+    patches = load_lora(load_torch_file(filename, safe_load=True), _key_map(unet_model))
+    return patches[0] if isinstance(patches, tuple) else patches
 
 
 def _out_features(dit, path: str, parts) -> int:
@@ -165,12 +182,7 @@ def lowrank_layers(filename: str, unet_model) -> tuple[dict[str, regional.LowRan
     key = (filename, os.path.getmtime(filename), stacked)
     if key in _LOWRANK:
         return _LOWRANK[key]
-    from backend.patcher.lora import load_lora
-    from backend.utils import load_torch_file
-
-    patches = load_lora(load_torch_file(filename, safe_load=True), _key_map(unet_model))
-    if isinstance(patches, tuple):
-        patches = patches[0]
+    patches = _read(filename, unet_model)
     pieces: dict[str, list] = {}
     skipped = 0
     for model_key, adapter in patches.items():
@@ -330,6 +342,13 @@ def patch(dit, specs: list[Spec], layouts: dict[int, Layout], device=None, dtype
                 moved = lr.to(device, dtype or lr.up.dtype)
                 lr.up, lr.down = moved.up, moved.down
     state.specs, state.layouts, state.entries, state.dit = specs, layouts, entries, dit
+
+
+def also(dit) -> None:
+    """The same on a second model that has the LoRAs in its weights too (reForge's unconditional model)."""
+    for path in state.entries:
+        state.handles.append(dit.get_submodule(path).register_forward_hook(_hook(path)))
+    state.uncond_dit = dit
 
 
 def release() -> None:
