@@ -370,18 +370,6 @@ def finish() -> None:
 # --- registration ----------------------------------------------------------------------------------------------------
 
 
-def mark_verified() -> None:
-    """The extension's script in reForge's list of verified third-party scripts, for every family: it acts on Ideogram
-    only, so reForge's "not verified with third-party scripts" notice need not name it."""
-    try:
-        from modules_forge import feature_gate
-    except Exception:  # noqa: BLE001
-        return
-    entries = tuple(getattr(feature_gate, "VERIFIED_THIRD_PARTY", None) or ())
-    if all(entry[0] != SCRIPT_TITLE.lower() for entry in entries):
-        feature_gate.VERIFIED_THIRD_PARTY = entries + ((SCRIPT_TITLE.lower(), "*"),)
-
-
 def hook_lora_keys() -> None:
     """LoRAs with "transformer." names, bare names or separate to_q / to_k / to_v (native/lora.py)."""
     import comfy.ldm.ideogram4.model
@@ -413,7 +401,6 @@ def apply() -> None:
     from modules import script_callbacks
     from modules_forge import family_hints, native_pipeline
 
-    mark_verified()
     register_schedulers()
     hook_lora_keys()
     hook_noise()
